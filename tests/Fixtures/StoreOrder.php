@@ -15,6 +15,9 @@ final class StoreOrder extends Request
     /** @use ValidatesWithAssert<Order> */
     use ValidatesWithAssert;
 
+    /**
+     * @return class-string<Order>
+     */
     protected function dataClass(): string
     {
         return Order::class;
