@@ -1,0 +1,21 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["src"]
+    },
+    "timeout": 10,
+    "logs": {
+        "text": "var/infection/infection.log",
+        "summary": "var/infection/summary.log"
+    },
+    "tmpDir": "var/infection",
+    "mutators": {
+        "@default": true,
+        // a class overrides the methods of its trait whatever their visibility: protected says they are for that
+        "ProtectedVisibility": {
+            "ignore": ["EugeneErg\\AssertLaravel\\ValidatesWithAssert"]
+        }
+    },
+    "minMsi": 100,
+    "minCoveredMsi": 100
+}
