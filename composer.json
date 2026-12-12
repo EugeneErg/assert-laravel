@@ -1,0 +1,64 @@
+{
+    "name": "eugene-erg/assert-laravel",
+    "description": "Rules of eugene-erg/assert in Laravel: in its validation arrays, in form requests, and as its ValidationException",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "validation",
+        "assert",
+        "laravel",
+        "form request",
+        "dto"
+    ],
+    "require": {
+        "php": "^8.3",
+        "eugene-erg/assert": "^0.14",
+        "illuminate/http": "^11.0 || ^12.0 || ^13.0",
+        "illuminate/translation": "^11.0 || ^12.0 || ^13.0",
+        "illuminate/validation": "^11.0 || ^12.0 || ^13.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "infection/infection": "^0.31",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12.0"
+    },
+    "suggest": {
+        "eugene-erg/assert-icu-i18n-translator": "for the messages in the language of the request"
+    },
+    "autoload": {
+        "psr-4": {
+            "EugeneErg\\AssertLaravel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "EugeneErg\\AssertLaravel\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "infection/extension-installer": true,
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "cs": "php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "php-cs-fixer fix",
+        "stan": "phpstan analyse --memory-limit=1G",
+        "test": "phpunit",
+        "coverage": "phpunit --coverage-text --coverage-html=var/coverage",
+        "infection": "infection --threads=max --show-mutations",
+        "check": [
+            "@cs",
+            "@stan",
+            "@test",
+            "@infection"
+        ]
+    }
+}
