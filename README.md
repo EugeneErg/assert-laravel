@@ -55,6 +55,24 @@ $request->validate([
 
 The messages name the field; a violation inside it lies at its own key.
 
+## Requests and responses
+
+With [eugene-erg/assert-http](https://github.com/EugeneErg/assert-http) (`composer require eugene-erg/assert-http`), a class reads a request of Laravel from its path, its query, its headers, its cookies and its body, and writes a response; the same for an API you call with the HTTP client of Laravel:
+
+```php
+use EugeneErg\AssertLaravel\Http\{ClientRequestWriter, ClientResponseReader, RequestReader, ResponseWriter};
+
+// a controller
+$order = (new RequestReader())->read($request)->hydrate(ShowOrder::class);   // the parameters of the route, as in the URL
+return (new ResponseWriter())->write(Output::of($order), 201);
+
+// an API you call
+$response = (new ClientRequestWriter(Http::getFacadeRoot()))->write(Output::of($query), 'GET', 'https://api.test/orders/{id}');
+$answer = (new ClientResponseReader())->read($response)->hydrate(OrderView::class);   // whatever the status
+```
+
+The path is the parameters of the route as they were in the URL, not the models bound to them. The readers take `Decoders` of your own formats, the writers an `Encoder`; `UploadedFiles::multipart()` sends an uploaded file by the name it came with.
+
 ## Messages
 
 The messages are those of Assert, in English. For other languages, translate the violations with [eugene-erg/assert-icu-i18n-translator](https://github.com/EugeneErg/assert-icu-i18n-translator) before `Errors::messages()`.
