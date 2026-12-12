@@ -27,6 +27,8 @@ use PHPUnit\Framework\TestCase;
 use GuzzleHttp\Promise\PromiseInterface;
 use SplFileInfo;
 use stdClass;
+use EugeneErg\Assert\Assert;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 
 /**
  * @internal
@@ -157,5 +159,16 @@ final class HttpTest extends TestCase
         self::assertStringContainsString('filename="photo.jpg"', UploadedFiles::multipart('B')->encode(['f' => $file]));
         self::assertSame('B', UploadedFiles::multipart('B')->boundary);
         self::assertNotSame('', UploadedFiles::multipart()->boundary);
+    }
+
+    /**
+     * @throws FileException
+     */
+    public function testAssertReadsTheNameAnUploadedFileCameWith(): void
+    {
+        $file = UploadedFile::fake()->create('photo.jpg', 1);
+
+        self::assertTrue(Assert::extension(Assert::value(), ['jpg'])->validate($file));
+        self::assertFalse(Assert::extension(Assert::value(), ['php'])->validate($file));
     }
 }

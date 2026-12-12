@@ -71,7 +71,7 @@ $response = (new ClientRequestWriter(Http::getFacadeRoot()))->write(Output::of($
 $answer = (new ClientResponseReader())->read($response)->hydrate(OrderView::class);   // whatever the status
 ```
 
-The path is the parameters of the route as they were in the URL, not the models bound to them. The readers take `Decoders` of your own formats, the writers an `Encoder`; `UploadedFiles::multipart()` sends an uploaded file by the name it came with.
+The path is the parameters of the route as they were in the URL, not the models bound to them. The readers take `Decoders` of your own formats, the writers an `Encoder`; `UploadedFiles::multipart()` sends an uploaded file by the name it came with. Installed, the package tells Assert that name too, so `#[A\Extension('jpg')]` checks it and not the temporary one.
 
 ## Messages
 

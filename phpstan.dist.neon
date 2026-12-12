@@ -4,6 +4,7 @@ includes:
 parameters:
     level: max
     paths:
+        - bootstrap.php
         - src
         - tests
     tmpDir: var/phpstan

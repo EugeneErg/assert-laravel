@@ -12,13 +12,13 @@
     ],
     "require": {
         "php": "^8.3",
-        "eugene-erg/assert": "^0.18.1",
+        "eugene-erg/assert": "^0.19",
         "illuminate/http": "^11.0 || ^12.0 || ^13.0",
         "illuminate/translation": "^11.0 || ^12.0 || ^13.0",
         "illuminate/validation": "^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {
-        "eugene-erg/assert-http": "^0.3.1",
+        "eugene-erg/assert-http": "^0.3.2",
         "friendsofphp/php-cs-fixer": "^3.95",
         "illuminate/routing": "^11.0 || ^12.0 || ^13.0",
         "infection/infection": "^0.31",
@@ -36,7 +36,10 @@
     "autoload": {
         "psr-4": {
             "EugeneErg\\AssertLaravel\\": "src/"
-        }
+        },
+        "files": [
+            "bootstrap.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
