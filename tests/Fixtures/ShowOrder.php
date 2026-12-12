@@ -6,10 +6,12 @@ namespace EugeneErg\AssertLaravel\Tests\Fixtures;
 
 use EugeneErg\Assert\Attributes as A;
 use EugeneErg\AssertHttp\Attributes\Cookie;
+use EugeneErg\AssertHttp\Attributes\FromRequest;
 use EugeneErg\AssertHttp\Attributes\Header;
 use EugeneErg\AssertHttp\Attributes\Path;
 use EugeneErg\AssertHttp\Attributes\Query;
 
+#[FromRequest]
 final readonly class ShowOrder
 {
     public function __construct(

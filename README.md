@@ -73,6 +73,25 @@ $answer = (new ClientResponseReader())->read($response)->hydrate(OrderView::clas
 
 The path is the parameters of the route as they were in the URL, not the models bound to them. The readers take `Decoders` of your own formats, the writers an `Encoder`; `UploadedFiles::multipart()` sends an uploaded file by the name it came with. Installed, the package tells Assert that name too, so `#[A\Extension('jpg')]` checks it and not the temporary one.
 
+## Controllers
+
+A controller takes a class marked `#[FromRequest]` of eugene-erg/assert-http as an argument, read from the request and checked, and answers with a `Reply`; the service provider is discovered by Laravel:
+
+```php
+#[FromRequest]
+final readonly class ShowOrder
+{
+    public function __construct(#[Path] #[A\Positive] public int $id, #[Query] public int $page = 1) {}
+}
+
+public function show(ShowOrder $query): Reply
+{
+    return new Reply($this->orders->view($query), 200);   // written by the attributes of its class
+}
+```
+
+A violation is the `ValidationException` of Laravel, a 422 with the errors at their places (`path.id`, `query.page`); a body not in its format is a 400. Bind a `RequestReader` of your own to read your formats, a `ResponseWriter` to write another.
+
 ## Messages
 
 The messages are those of Assert, in English. For other languages, translate the violations with [eugene-erg/assert-icu-i18n-translator](https://github.com/EugeneErg/assert-icu-i18n-translator) before `Errors::messages()`.
