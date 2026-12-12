@@ -30,5 +30,8 @@ parameters:
         uncheckedExceptionClasses:
             - LogicException
             - InvalidArgumentException
+            # a request Symfony cannot read: a bad request before anything of ours
+            - Symfony\Component\HttpFoundation\Exception\BadRequestException
+            - Symfony\Component\HttpFoundation\Exception\UnexpectedValueException
             - PHPUnit\Framework\Exception
             - SebastianBergmann\RecursionContext\InvalidArgumentException
