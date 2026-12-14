@@ -11,7 +11,10 @@ use EugeneErg\AssertHttp\UnreadableInput;
 use EugeneErg\AssertLaravel\AssertServiceProvider;
 use EugeneErg\AssertLaravel\Http\ProblemException;
 use EugeneErg\AssertLaravel\Tests\Fixtures\OrderController;
+use EugeneErg\AssertHttp\Attributes\Responds;
 use Illuminate\Config\Repository;
+use Laravel\SerializableClosure\SerializableClosure;
+use Laravel\SerializableClosure\UnsignedSerializableClosure;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use EugeneErg\AssertLaravel\Http\Reply;
@@ -243,7 +246,15 @@ final class ControllersTest extends TestCase
 
         yield 'nothing declared' => [OrderController::class . '@bare', new Reply(new ShowOrder(7, 'r')), $debug, OrderController::class . '@bare answered ' . ShowOrder::class . ' with 200, which no #[Responds] of it declares: add #[Responds(' . ShowOrder::class . '::class, 200)].'];
 
-        yield 'a closure' => [static fn(): null => null, new Reply(new ShowOrder(7, 'r')), $debug, null];
+        yield 'a closure' => [static fn(): null => null, new Reply(new ShowOrder(7, 'r')), $debug, 'The closure of orders/{id} answered ' . ShowOrder::class . ' with 200, which no #[Responds] of it declares: add #[Responds(' . ShowOrder::class . '::class, 200)].'];
+
+        yield 'a closure declaring' => [#[Responds(ShowOrder::class)] static fn(): null => null, new Reply(new ShowOrder(7, 'r')), $debug, null];
+
+        yield 'a cached closure' => [serialize(new SerializableClosure(static fn(): null => null)), new Reply(new ShowOrder(7, 'r')), $debug, 'The closure of orders/{id} answered ' . ShowOrder::class . ' with 200, which no #[Responds] of it declares: add #[Responds(' . ShowOrder::class . '::class, 200)].'];
+
+        yield 'a cached closure declaring' => [serialize(new SerializableClosure(#[Responds(ShowOrder::class)] static fn(): null => null)), new Reply(new ShowOrder(7, 'r')), $debug, null];
+
+        yield 'a cached closure unsigned' => [serialize(new UnsignedSerializableClosure(static fn(): null => null)), new Reply(new ShowOrder(7, 'r')), $debug, 'The closure of orders/{id} answered ' . ShowOrder::class . ' with 200, which no #[Responds] of it declares: add #[Responds(' . ShowOrder::class . '::class, 200)].'];
 
         yield 'a method that is not' => [OrderController::class . '@none', new Reply(new ShowOrder(7, 'r')), $debug, null];
 

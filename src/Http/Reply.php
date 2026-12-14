@@ -8,6 +8,14 @@ use EugeneErg\AssertHttp\Attributes\Responds;
 use EugeneErg\AssertHttp\Output;
 use EugeneErg\AssertLaravel\AssertServiceProvider;
 use Illuminate\Routing\Route;
+use Illuminate\Routing\RouteAction;
+use Laravel\SerializableClosure\SerializableClosure;
+use Laravel\SerializableClosure\Serializers\Native;
+use Laravel\SerializableClosure\Serializers\Signed;
+use Laravel\SerializableClosure\Support\SelfReference;
+use Laravel\SerializableClosure\UnsignedSerializableClosure;
+use Closure;
+use ReflectionFunction;
 use ReflectionMethod;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Container\BindingResolutionException;
@@ -51,7 +59,7 @@ final readonly class Reply implements Responsable
 
     /**
      * In debug (dev and the tests) a Reply is one the method of the controller of its route declares by #[Responds],
-     * so the document of the route says what it answers. A closure is not checked.
+     * or by the closure of its route, so the document of the route says what it answers.
      *
      * @throws LogicException a Reply its action does not declare
      */
@@ -63,17 +71,19 @@ final readonly class Reply implements Responsable
             return;
         }
 
-        $uses = $route->getAction('uses');
+        $uses = self::uncached($route->getAction('uses'));
         $parts = \is_string($uses) ? explode('@', $uses) : [];
 
-        if (\count($parts) !== 2 || !method_exists($parts[0], $parts[1])) {
-            return; // a closure, which no attribute of a method can mark
+        if ($uses instanceof Closure) {
+            [$name, $action] = ['The closure of ' . $route->uri(), new ReflectionFunction($uses)]; // @phpstan-ignore missingType.checkedException (a closure)
+        } elseif (\count($parts) === 2 && method_exists($parts[0], $parts[1])) {
+            // @phpstan-ignore missingType.checkedException (a method that exists)
+            [$name, $action] = [$parts[0] . '@' . $parts[1], new ReflectionMethod($parts[0], $parts[1])];
+        } else {
+            return;
         }
 
-        $name = $parts[0] . '@' . $parts[1];
-
-        // @phpstan-ignore missingType.checkedException (a method that exists)
-        foreach ((new ReflectionMethod($parts[0], $parts[1]))->getAttributes(Responds::class) as $attribute) {
+        foreach ($action->getAttributes(Responds::class) as $attribute) {
             $responds = $attribute->newInstance();
 
             if ($responds->status === $this->status && $responds->class !== null && $this->data instanceof $responds->class) {
@@ -87,5 +97,26 @@ final readonly class Reply implements Responsable
             $this->data::class,
             $this->status,
         ));
+    }
+
+    /**
+     * The closure of a route as it is, or as route:cache keeps it.
+     */
+    private static function uncached(mixed $uses): mixed
+    {
+        if (!\is_string($uses) || !RouteAction::containsSerializedClosure(['uses' => $uses])) {
+            return $uses;
+        }
+
+        /** @var SerializableClosure|UnsignedSerializableClosure $closure (the class its beginning names) */
+        $closure = unserialize($uses, ['allowed_classes' => [
+            SerializableClosure::class,
+            UnsignedSerializableClosure::class,
+            Native::class,
+            Signed::class,
+            SelfReference::class,
+        ]]);
+
+        return $closure->getClosure();
     }
 }

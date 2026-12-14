@@ -18,11 +18,12 @@
         "illuminate/validation": "^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {
-        "eugene-erg/assert-http": "^0.5",
+        "eugene-erg/assert-http": "^0.5.1",
         "friendsofphp/php-cs-fixer": "^3.95",
         "illuminate/config": "^11.0 || ^12.0 || ^13.0",
         "illuminate/routing": "^11.0 || ^12.0 || ^13.0",
         "infection/infection": "^0.31",
+        "laravel/serializable-closure": "^2.0",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-deprecation-rules": "^2.0",
