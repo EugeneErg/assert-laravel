@@ -84,13 +84,17 @@ final readonly class ShowOrder
     public function __construct(#[Path] #[A\Positive] public int $id, #[Query] public int $page = 1) {}
 }
 
+#[Responds(OrderView::class, 200)]
+#[Responds(status: 404)]
 public function show(ShowOrder $query): Reply
 {
     return new Reply($this->orders->view($query), 200);   // written by the attributes of its class
 }
 ```
 
-A violation is the `ValidationException` of Laravel, a 422 with the errors at their places (`path.id`, `query.page`); a body not in its format is a 400. Bind a `RequestReader` of your own to read your formats, a `ResponseWriter` to write another.
+A violation is answered with a 422, a body not in its format with a 400, both a `ProblemException` that renders a `Problem` of eugene-erg/assert-http in `application/problem+json` (RFC 9457), with `errors` of `{in, pointer, code, detail}`: `{"in": "path", "pointer": "/id", "code": "greaterThan", "detail": "path.id must be greater than 0"}`. For the errors of Laravel (`{message, errors: {"path.id": [...]}}`, as Precognition and forms of JSON expect), set `assert.errors` to `laravel` in the configuration: a violation is then the `ValidationException` of Laravel, a body not in its format a `BadRequestHttpException`. Bind a `RequestReader` of your own to read your formats, a `ResponseWriter` to write another.
+
+`#[Responds]` declares what the method answers, as many as it has. In debug (`app.debug`: dev and the tests) a `Reply` none of them declares is a `LogicException` naming the attribute to add, so the document of the route says what it answers; a closure route is not checked.
 
 ## Messages
 
