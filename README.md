@@ -94,7 +94,11 @@ public function show(ShowOrder $query): Reply
 
 A violation is answered with a 422, a body not in its format with a 400, both a `ProblemException` that renders a `Problem` of eugene-erg/assert-http in `application/problem+json` (RFC 9457), with `errors` of `{in, pointer, code, detail}`: `{"in": "path", "pointer": "/id", "code": "greaterThan", "detail": "path.id must be greater than 0"}`. For the errors of Laravel (`{message, errors: {"path.id": [...]}}`, as Precognition and forms of JSON expect), set `assert.errors` to `laravel` in the configuration: a violation is then the `ValidationException` of Laravel, a body not in its format a `BadRequestHttpException`. Bind a `RequestReader` of your own to read your formats, a `ResponseWriter` to write another.
 
-`#[Responds]` declares what the method answers, as many as it has. In debug (`app.debug`: dev and the tests) a `Reply` none of them declares is a `LogicException` naming the attribute to add, so the document of the route says what it answers; a closure route is not checked.
+`#[Responds]` declares what the method answers, as many as it has. In debug (`app.debug`: dev and the tests) a `Reply` none of them declares is a `LogicException` naming the attribute to add, so the document of the route says what it answers. A closure a route calls declares the same way, and is checked as well, cached by `route:cache` or not:
+
+```php
+Route::get('/orders/{id}', #[Responds(OrderView::class)] fn(ShowOrder $query) => new Reply($orders->view($query)))->name('orders.show');
+```
 
 ## Messages
 
