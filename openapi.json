@@ -1,0 +1,292 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "API",
+        "version": "1.0.0"
+    },
+    "paths": {
+        "/api/account": {
+            "get": {
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Account"
+                                }
+                            }
+                        }
+                    }
+                },
+                "operationId": "account",
+                "tags": [
+                    "Account"
+                ]
+            }
+        },
+        "/api/accounts": {
+            "post": {
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Account"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Account"
+                ]
+            }
+        },
+        "/orders/{id}": {
+            "get": {
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShowOrder"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    }
+                },
+                "operationId": "order",
+                "parameters": [
+                    {
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "name": "X-Request-Id",
+                        "in": "header"
+                    },
+                    {
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "explode": false,
+                        "name": "session",
+                        "in": "cookie"
+                    },
+                    {
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                        },
+                        "name": "id",
+                        "in": "path"
+                    },
+                    {
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Order"
+                ]
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Account"
+        },
+        {
+            "name": "Order"
+        }
+    ],
+    "components": {
+        "schemas": {
+            "Problem": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "minimum": 100,
+                        "maximum": 599
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "instance": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                },
+                "required": [
+                    "title",
+                    "status"
+                ]
+            },
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "in": {
+                        "type": "string",
+                        "enum": [
+                            "body",
+                            "query",
+                            "path",
+                            "header",
+                            "cookie"
+                        ]
+                    },
+                    "pointer": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "in",
+                    "pointer",
+                    "code",
+                    "detail"
+                ]
+            },
+            "Account": {
+                "type": "object",
+                "properties": {
+                    "iban": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "iban"
+                ]
+            },
+            "ShowOrder": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                    },
+                    "requestId": {
+                        "type": "string"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "session": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "requestId"
+                ]
+            }
+        },
+        "responses": {
+            "BadRequest": {
+                "description": "The request cannot be read.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "ValidationFailed": {
+                "description": "The request breaks the rules of its fields.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Problem"
+                                },
+                                {
+                                    "type": "object",
+                                    "required": [
+                                        "errors"
+                                    ]
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -19,9 +19,10 @@
     },
     "require-dev": {
         "eugene-erg/assert-http": "^0.6",
-        "eugene-erg/assert-open-api": "^0.9.1",
+        "eugene-erg/assert-open-api": "^0.11",
         "friendsofphp/php-cs-fixer": "^3.95",
         "illuminate/config": "^11.0 || ^12.0 || ^13.0",
+        "illuminate/console": "^11.0 || ^12.0 || ^13.0",
         "illuminate/routing": "^11.0 || ^12.0 || ^13.0",
         "infection/infection": "^0.31",
         "laravel/serializable-closure": "^2.0",
@@ -35,7 +36,7 @@
     "suggest": {
         "eugene-erg/assert-http": "requests and responses of Laravel and its HTTP client read and written by the attributes of a class",
         "eugene-erg/assert-icu-i18n-translator": "for the messages in the language of the request",
-        "eugene-erg/assert-open-api": "RouteDescriber: the routes of the application described for the document of OpenAPI"
+        "eugene-erg/assert-open-api": "RouteDescriber and the command assert:openapi: the document of OpenAPI of the routes"
     },
     "autoload": {
         "psr-4": {
