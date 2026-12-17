@@ -19,6 +19,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use EugeneErg\AssertLaravel\Http\Reply;
 use EugeneErg\AssertLaravel\Http\Responder;
+use EugeneErg\AssertLaravel\Http\Action;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
 use EugeneErg\AssertLaravel\Tests\Fixtures\Line;
 use EugeneErg\AssertLaravel\Tests\Fixtures\ShowOrder;
@@ -44,6 +45,7 @@ use ReflectionException;
 #[CoversClass(AssertServiceProvider::class)]
 #[CoversClass(Reply::class)]
 #[CoversClass(Responder::class)]
+#[CoversClass(Action::class)]
 #[CoversClass(ProblemException::class)]
 #[UsesClass(RequestReader::class)]
 #[UsesClass(ResponseWriter::class)]

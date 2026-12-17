@@ -14,7 +14,7 @@
         // a class overrides the methods of its trait whatever their visibility: protected says they are for that
         // the classes a cached closure may be made of keep anything else out; with none listed all are let in, the same for a closure
         "ArrayItemRemoval": {
-            "ignore": ["EugeneErg\\AssertLaravel\\Http\\Responder::uncached"]
+            "ignore": ["EugeneErg\\AssertLaravel\\Http\\Action::uncached"]
         },
         "ProtectedVisibility": {
             "ignore": ["EugeneErg\\AssertLaravel\\ValidatesWithAssert"]

@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EugeneErg\AssertLaravel\Tests;
+
+use EugeneErg\AssertHttp\Attributes\Responds;
+use EugeneErg\AssertHttp\Decoders;
+use EugeneErg\AssertHttp\Formats\Text;
+use EugeneErg\AssertLaravel\Http\Action;
+use EugeneErg\AssertLaravel\Http\RequestReader;
+use EugeneErg\AssertLaravel\Http\ResponseWriter;
+use EugeneErg\AssertLaravel\OpenApi\Described;
+use EugeneErg\AssertLaravel\OpenApi\RouteDescriber;
+use EugeneErg\AssertLaravel\Tests\Fixtures\OrderController;
+use EugeneErg\AssertLaravel\Tests\Fixtures\ProfileController;
+use EugeneErg\AssertLaravel\Tests\Fixtures\ShowOrder;
+use EugeneErg\AssertLaravel\Tests\Fixtures\Upload;
+use EugeneErg\AssertOpenApi\Http\Access;
+use EugeneErg\AssertOpenApi\Http\ErrorFormat;
+use EugeneErg\AssertOpenApi\Http\Requirement;
+use EugeneErg\AssertOpenApi\Http\ResponseDescription;
+use EugeneErg\AssertOpenApi\Http\RouteDescription;
+use Illuminate\Routing\Route;
+use EugeneErg\AssertHttp\Input;
+use EugeneErg\AssertHttp\ReadsRequests;
+use Illuminate\Http\Request;
+use LogicException;
+use Override;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * @internal
+ */
+#[CoversClass(RouteDescriber::class)]
+#[CoversClass(Described::class)]
+#[CoversClass(RequestReader::class)]
+#[CoversClass(ResponseWriter::class)]
+#[UsesClass(Action::class)]
+final class RouteDescriberTest extends TestCase
+{
+    private const array CONSUMES = ['application/json', 'application/x-www-form-urlencoded'];
+
+    public function testARoute(): void
+    {
+        $route = (new Route(['GET', 'HEAD'], 'orders/{id}', ['uses' => OrderController::class . '@show']))->name('orders.show')->where('id', '\d+');
+
+        self::assertEquals(new Described([new RouteDescription(
+            '/orders/{id}',
+            ['get'],
+            'orders.show',
+            ShowOrder::class,
+            self::CONSUMES,
+            ['id' => '\d+'],
+            [new ResponseDescription(201, ShowOrder::class, 'application/json'), new ResponseDescription(404)],
+            tags: ['Order'],
+        )], []), (new RouteDescriber())->describe([$route]));
+    }
+
+    public function testOptionalVariablesAtTheEnd(): void
+    {
+        $route = (new Route(['GET'], 'blog/{page?}/{sort?}', ['uses' => ProfileController::class]))->name('blog')->where(['page' => '\d+', 'sort' => 'a|b']);
+
+        self::assertSame(
+            [['/blog/{page}/{sort}', ['page' => '\d+', 'sort' => 'a|b']], ['/blog/{page}', ['page' => '\d+']], ['/blog', []]],
+            array_map(static fn(RouteDescription $route): array => [$route->path, $route->requirements], (new RouteDescriber())->describe([$route])->routes),
+        );
+    }
+
+    public function testPaths(): void
+    {
+        self::assertSame(['/{page}', '/'], self::paths('{page?}'));
+        self::assertSame(['/'], self::paths('/'));
+        self::assertSame(['/{a}/b'], self::paths('{a?}/b'));
+        self::assertSame(['/x/{pid}/{ids}/{id}', '/x/{pid}/{ids}'], self::paths('x/{pid}/{ids}/{id?}'));
+    }
+
+    public function testRequirementsOfTheVariablesOfAPath(): void
+    {
+        $route = (new Route(['GET'], 'x/{pid}/{ids}/{id?}', ['uses' => ProfileController::class]))->name('x')->where(['pid' => 'a', 'ids' => 'b', 'id' => 'c']);
+
+        self::assertSame([['pid' => 'a', 'ids' => 'b', 'id' => 'c'], ['pid' => 'a', 'ids' => 'b']], array_map(static fn(RouteDescription $route): array => $route->requirements, (new RouteDescriber())->describe([$route])->routes));
+    }
+
+    public function testMethodsAndNames(): void
+    {
+        $described = (new RouteDescriber())->describe([
+            (new Route(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], 'any', ['uses' => ProfileController::class]))->name('any'),
+            (new Route(['HEAD'], 'head', ['uses' => ProfileController::class]))->name('head'),
+            (new Route(['HEAD', 'GET'], 'head-first', ['uses' => ProfileController::class]))->name('head-first'),
+            new Route(['POST', 'PUT'], 'nameless', ['uses' => ProfileController::class]),
+            (new Route(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], 'almost', ['uses' => ProfileController::class]))->name('almost'),
+        ]);
+
+        self::assertSame([['head'], ['get'], ['post', 'put'], ['get', 'post', 'put', 'patch', 'delete']], array_map(static fn(RouteDescription $route): array => $route->methods, $described->routes));
+        self::assertSame([
+            'The route any answers any method: give it the methods it answers to describe it.',
+            ProfileController::class . '@__invoke has no name, the id of its operation: give it one by ->name().',
+        ], $described->warnings);
+    }
+
+    public function testActions(): void
+    {
+        $described = (new RouteDescriber())->describe([
+            (new Route(['GET'], 'bare', ['uses' => OrderController::class . '@bare']))->name('bare'),
+            (new Route(['GET'], 'invokable', ['uses' => ProfileController::class]))->name('invokable'),
+            (new Route(['GET'], 'closure', #[Responds(status: 204)] static fn(): null => null))->name('closure'),
+            (new Route(['GET'], 'undeclared', static fn(): null => null))->name('undeclared'),
+        ]);
+
+        self::assertSame([['invokable', ['Profile']], ['closure', []]], array_map(static fn(RouteDescription $route): array => [$route->name, $route->tags], $described->routes));
+    }
+
+    public function testTheMediaTypesAndTheErrors(): void
+    {
+        $described = (new RouteDescriber(errors: ErrorFormat::Laravel, reader: new RequestReader((new Decoders())->with('text/csv', new Fixtures\Csv())), writer: new ResponseWriter(new Text())))->describe([
+            (new Route(['POST'], 'upload', ['uses' => ProfileController::class . '@upload']))->name('upload'),
+            (new Route(['GET'], 'orders/{id}', ['uses' => OrderController::class . '@show']))->name('show'),
+        ]);
+        $upload = $described->routes[0] ?? null;
+        $show = $described->routes[1] ?? null;
+
+        self::assertNotNull($upload);
+        self::assertNotNull($show);
+        self::assertSame([Upload::class, ['multipart/form-data'], ErrorFormat::Laravel], [$upload->request, $upload->consumes, $upload->errors]);
+        self::assertSame(['text/csv', ...self::CONSUMES], $show->consumes);
+        self::assertSame(['text/plain; charset=utf-8', null], array_map(static fn(ResponseDescription $response): ?string => $response->mediaType, $show->responses));
+    }
+
+    public function testAccess(): void
+    {
+        $route = static fn(string ...$middleware): Route => (new Route(['GET'], 'r', ['uses' => ProfileController::class]))->name('r')->middleware($middleware);
+        $described = (new RouteDescriber(['web' => 'session', 'sanctum' => 'bearer', 'api' => 'key', 'odd:guard' => 'odd']))->describe([
+            $route('auth', 'throttle:60'),
+            $route('auth:odd:guard'),
+            $route('auth:sanctum,api', 'can:update,post'),
+            $route('Illuminate\Auth\Middleware\Authenticate:sanctum', 'Illuminate\Auth\Middleware\Authorize:view'),
+            $route('throttle:60', 'web'),
+            $route('auth:admin'),
+            $route('auth:sanctum', 'auth:sanctum'),
+        ]);
+
+        self::assertEquals([
+            new Access([new Requirement('session')]),
+            new Access([new Requirement('odd')]),
+            new Access([new Requirement('bearer'), new Requirement('key')], true),
+            new Access([new Requirement('bearer')], true),
+            null,
+            null,
+            new Access([new Requirement('bearer')]),
+        ], array_map(static fn(RouteDescription $route): ?Access => $route->access, $described->routes));
+        self::assertSame(['The route r is behind the guard admin, which no security scheme is given for: it is described as open to it.'], $described->warnings);
+    }
+
+    public function testTheMultipartOfAReaderOnlyForFiles(): void
+    {
+        $reader = new
+        /**
+         * @implements ReadsRequests<Request>
+         */
+        class implements ReadsRequests {
+            #[Override]
+            public function read(object $request, array $path = []): Input
+            {
+                throw new LogicException('not read');
+            }
+
+            #[Override]
+            public function consumes(): array
+            {
+                return ['multipart/form-data', 'application/json'];
+            }
+        };
+        $route = (new Route(['GET'], 'r', ['uses' => ProfileController::class]))->name('r');
+
+        self::assertSame(['application/json'], (new RouteDescriber(reader: $reader))->describe([$route])->routes[0]->consumes ?? null);
+    }
+
+    public function testTheDefaultGuard(): void
+    {
+        $route = (new Route(['GET'], 'r', ['uses' => ProfileController::class]))->name('r')->middleware('auth');
+
+        self::assertEquals(new Access([new Requirement('bearer')]), (new RouteDescriber(['api' => 'bearer'], 'api'))->describe([$route])->routes[0]->access ?? null);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function paths(string $uri): array
+    {
+        return array_map(static fn(RouteDescription $route): string => $route->path, (new RouteDescriber())->describe([(new Route(['GET'], $uri, ['uses' => ProfileController::class]))->name('r')])->routes);
+    }
+}

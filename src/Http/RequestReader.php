@@ -50,6 +50,12 @@ final readonly class RequestReader implements ReadsRequests
         );
     }
 
+    #[Override]
+    public function consumes(): array
+    {
+        return $this->decoders->consumed();
+    }
+
     /**
      * @return array<string, string> the parameters as they were in the URL
      */
