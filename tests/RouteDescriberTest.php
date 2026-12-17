@@ -141,7 +141,6 @@ final class RouteDescriberTest extends TestCase
             $route('auth:sanctum,api', 'can:update,post'),
             $route('Illuminate\Auth\Middleware\Authenticate:sanctum', 'Illuminate\Auth\Middleware\Authorize:view'),
             $route('throttle:60', 'web'),
-            $route('auth:admin'),
             $route('auth:sanctum', 'auth:sanctum'),
         ]);
 
@@ -151,10 +150,46 @@ final class RouteDescriberTest extends TestCase
             new Access([new Requirement('bearer'), new Requirement('key')], true),
             new Access([new Requirement('bearer')], true),
             null,
-            null,
             new Access([new Requirement('bearer')]),
         ], array_map(static fn(RouteDescription $route): ?Access => $route->access, $described->routes));
-        self::assertSame(['The route r is behind the guard admin, which no security scheme is given for: it is described as open to it.'], $described->warnings);
+        self::assertSame([], $described->warnings);
+    }
+
+    public function testAGuardOfNoScheme(): void
+    {
+        $this->expectExceptionObject(new LogicException(
+            "The route admin is behind the guard admin, which no security scheme is given for: give the guard its scheme.\n"
+            . 'The route other is behind the guard other, which no security scheme is given for: give the guard its scheme.',
+        ));
+
+        (new RouteDescriber(['sanctum' => 'bearer']))->describe([
+            (new Route(['GET'], 'a', ['uses' => ProfileController::class]))->name('admin')->middleware('auth:admin,sanctum'),
+            (new Route(['GET'], 'b', ['uses' => ProfileController::class]))->name('open'),
+            (new Route(['GET'], 'c', ['uses' => ProfileController::class]))->name('other')->middleware('auth:other'),
+        ]);
+    }
+
+    public function testTheSummaryAndTheDescription(): void
+    {
+        $described = (new RouteDescriber())->describe([
+            (new Route(['GET'], 'a', ['uses' => ProfileController::class]))->name('a'),
+            (new Route(
+                ['GET'],
+                'b',
+                /**
+                 * Pings.
+                 *
+                 * Answers nothing.
+                 */
+                #[Responds(status: 204)]
+                static fn(): null => null,
+            ))->name('b'),
+        ]);
+
+        self::assertSame(
+            [['Answers nothing at all.', null], ['Pings.', 'Answers nothing.']],
+            array_map(static fn(RouteDescription $route): array => [$route->summary, $route->description], $described->routes),
+        );
     }
 
     public function testTheMultipartOfAReaderOnlyForFiles(): void

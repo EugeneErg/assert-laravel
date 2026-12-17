@@ -11,12 +11,15 @@ use EugeneErg\AssertOpenApi\Http\DocumentFile;
 use EugeneErg\AssertOpenApi\Http\ErrorFormat;
 use EugeneErg\AssertOpenApi\Http\SecuritySchemes;
 use EugeneErg\OpenApi\Info;
+use EugeneErg\OpenApi\Servers;
+use EugeneErg\OpenApi\Servers\Server;
 use EugeneErg\OpenApi\Version;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Routing\Router;
 use InvalidArgumentException;
+use LogicException;
 use RuntimeException;
 
 /**
@@ -31,6 +34,7 @@ use RuntimeException;
  *         'openapi' => '3.1',                           // 3.0, 3.1, 3.2
  *         'security_schemes' => ['bearer' => ['type' => 'bearer', 'format' => 'JWT']],
  *         'guards' => ['sanctum' => 'bearer'],          // the scheme of each guard
+ *         'servers' => ['https://api.example.com'],     // or ['url' => …, 'description' => …] each
  *     ],
  *
  * The guard of a bare "auth" is auth.defaults.guard; the errors are those of Laravel when assert.errors is "laravel".
@@ -47,6 +51,7 @@ final class DocumentCommand extends Command
      * @throws InvalidArgumentException   a version of OpenAPI or a security scheme the configuration has wrong
      * @throws RuntimeException           a file that cannot be written
      * @throws BindingResolutionException a reader or a writer the container cannot build
+     * @throws LogicException             routes behind a guard no security scheme is given for
      */
     public function handle(Router $router, Repository $config): int
     {
@@ -62,6 +67,7 @@ final class DocumentCommand extends Command
             new Info(self::string($config->get('assert.openapi.title'), 'API'), self::string($config->get('assert.openapi.version'), '1.0.0')),
             SecuritySchemes::of(self::schemes($config->get('assert.openapi.security_schemes', []))),
             self::version(self::string($config->get('assert.openapi.openapi'), '3.1')),
+            servers: self::servers($config->get('assert.openapi.servers', [])),
         ))->build($described->routes);
         $path = $this->argument('path');
         $file = new DocumentFile(\is_string($path) ? $path : self::string($config->get('assert.openapi.path'), 'openapi.json'));
@@ -156,5 +162,30 @@ final class DocumentCommand extends Command
         }
 
         return $schemes;
+    }
+
+    /**
+     * Where the API is served: urls, or an url and a description each.
+     *
+     * @throws InvalidArgumentException not such a list
+     */
+    private static function servers(mixed $value): ?Servers
+    {
+        $servers = [];
+        $refused = new InvalidArgumentException('assert.openapi.servers is a list of urls, or of ["url" => …, "description" => …].');
+
+        foreach (\is_array($value) ? $value : throw $refused as $server) {
+            $server = \is_string($server) ? ['url' => $server] : $server;
+            $url = \is_array($server) ? ($server['url'] ?? null) : null;
+            $description = \is_array($server) ? ($server['description'] ?? null) : null;
+
+            if (!\is_string($url) || $url === '' || ($description !== null && !\is_string($description))) {
+                throw $refused;
+            }
+
+            $servers[] = new Server($url, $description);
+        }
+
+        return $servers === [] ? null : new Servers(...$servers);
     }
 }
