@@ -8,6 +8,8 @@ use EugeneErg\AssertHttp\Attributes\FromRequest;
 use EugeneErg\AssertHttp\Problems\Problem;
 use EugeneErg\AssertHttp\UnreadableInput;
 use EugeneErg\AssertLaravel\Http\ProblemException;
+use EugeneErg\AssertLaravel\Http\Responder;
+use EugeneErg\AssertLaravel\Http\ResponseWriter;
 use EugeneErg\AssertLaravel\Http\RequestReader;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\BindingResolutionException;
@@ -30,6 +32,10 @@ final class AssertServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
+        $this->app->bind(Responder::class, static fn(Container $app): Responder => new Responder(
+            $app->make(ResponseWriter::class),
+            self::config($app, 'app.debug', false) === true,
+        ));
         $this->app->beforeResolving(static function (string $class, array $parameters, Container $app): void {
             if (!class_exists($class) || $app->bound($class) || (new ReflectionClass($class))->getAttributes(FromRequest::class) === []) {
                 return;
@@ -57,7 +63,7 @@ final class AssertServiceProvider extends ServiceProvider
      *
      * @throws BindingResolutionException a configuration the container cannot build
      */
-    public static function config(Container $app, string $key, mixed $default): mixed
+    private static function config(Container $app, string $key, mixed $default): mixed
     {
         $config = $app->bound('config') ? $app->make('config') : null;
 
