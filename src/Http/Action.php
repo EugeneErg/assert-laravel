@@ -15,6 +15,15 @@ use Laravel\SerializableClosure\UnsignedSerializableClosure;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
 use ReflectionMethod;
+use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Contracts\Support\Jsonable;
+use Illuminate\Contracts\Support\Renderable;
+use Illuminate\Contracts\Support\Responsable;
+use Symfony\Component\HttpFoundation\Response;
+use ArrayObject;
+use JsonSerializable;
+use Stringable;
 
 /**
  * What a route calls, for the check of its replies and the description of the route.
@@ -23,6 +32,23 @@ use ReflectionMethod;
  */
 final class Action
 {
+    /**
+     * What Laravel answers with by itself (a response, a model, a collection, a view), and the Reply: an action of
+     * one of them declares its answers by #[Responds].
+     */
+    public const array REPLIES = [
+        Response::class,
+        Responsable::class,
+        Arrayable::class,
+        Jsonable::class,
+        Renderable::class,
+        Htmlable::class,
+        JsonSerializable::class,
+        ArrayObject::class,
+        Stringable::class,
+        'Psr\Http\Message\ResponseInterface',
+    ];
+
     /**
      * The name and the reflection of what a route calls: a method of a controller, or a closure, cached by
      * route:cache or not; null for anything else.

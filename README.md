@@ -100,9 +100,25 @@ A violation is answered with a 422, a body not in its format with a 400, both a 
 Route::get('/orders/{id}', #[Responds(OrderView::class)] fn(ShowOrder $query) => new Reply($orders->view($query)))->name('orders.show');
 ```
 
+A controller may also return the data itself: its return type is what it answers, and `#[Status]` of eugene-erg/assert-http (on the class of the data, or on the method) is the code, 200 by default, 204 for `void`:
+
+```php
+/** @throws OrderNotFound */
+#[Status(201)]
+public function store(NewOrder $order): OrderView
+{
+    return $this->orders->create($order);
+}
+
+#[Status(404)]
+final class OrderNotFound extends FailureException {}   // thrown as new OrderNotFound('No order 7')
+```
+
+A `Failure` thrown (a `FailureException`, or any exception of the interface) is rendered as its `Problem` in `application/problem+json`, whatever `assert.errors` is, and not reported; the `@throws` of the controller put it in the document. What Laravel answers with itself (a `Response`, a `Responsable`, a model or a collection, a view, `mixed`) is Laravel's as before; a nullable class of its data (`?OrderView`) is a `LogicException`: null answers nothing, return `void` or declare `#[Responds]`. The service provider wraps the dispatchers of controllers and closures of Laravel for it, a dispatcher the application binds inside.
+
 ## The routes for the document of OpenAPI
 
-With eugene-erg/assert-open-api, `OpenApi\RouteDescriber` describes the routes whose controllers or closures declare `#[Responds]`, for the bridge to make the operations of the document of:
+With eugene-erg/assert-open-api, `OpenApi\RouteDescriber` describes the routes whose controllers or closures declare `#[Responds]` or return a class of their data (or `void`), for the bridge to make the operations of the document of:
 
 ```php
 $described = (new RouteDescriber(
@@ -114,7 +130,7 @@ $described->routes;     // list of RouteDescription
 $described->warnings;   // a route of any method, without a name, behind a guard of no scheme
 ```
 
-`blog/{page?}` is two paths, `/blog/{page}` and `/blog`, of one name; the patterns of `where()` go to the requirements, HEAD beside GET is left out, the tag is the controller without `Controller`. The request class is the argument of `#[FromRequest]`; its body is read in what the `RequestReader` consumes, or in multipart/form-data when it takes files. The middleware of the route gives the access: `auth` (or `auth:sanctum,api`) in the schemes of its guards, `can` may deny. A guard no scheme is given for is an error, not a route described as open: the document would lie. The summary and the description of an operation are the first paragraph of the PHPDoc of its controller or closure and the paragraphs after it.
+`blog/{page?}` is two paths, `/blog/{page}` and `/blog`, of one name; the patterns of `where()` go to the requirements, HEAD beside GET is left out, the tag is the controller without `Controller`. The request class is the argument of `#[FromRequest]`; its body is read in what the `RequestReader` consumes, or in multipart/form-data when it takes files. The middleware of the route gives the access: `auth` (or `auth:sanctum,api`) in the schemes of its guards, `can` may deny. A guard no scheme is given for is an error, not a route described as open: the document would lie. Each status of the failures in the `@throws` of an action is a response of a `Problem` in `application/problem+json`. The summary and the description of an operation are the first paragraph of the PHPDoc of its controller or closure and the paragraphs after it.
 
 ### The document in the repository
 
