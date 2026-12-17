@@ -77,7 +77,8 @@ final readonly class RouteDescriber
 
             [$label, $action] = $found;
 
-            $name = $route->getName();
+            // route:cache names a nameless route "generated::…" anew each time: no name for a document
+            $name = str_starts_with($route->getName() ?? 'generated::', 'generated::') ? null : $route->getName();
 
             /** @var list<string> $verbs Laravel keeps them so */
             $verbs = $route->methods();
