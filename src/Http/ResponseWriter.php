@@ -39,4 +39,10 @@ final readonly class ResponseWriter implements WritesResponses
 
         return $response;
     }
+
+    #[Override]
+    public function produces(): string
+    {
+        return $this->encoder->type();
+    }
 }

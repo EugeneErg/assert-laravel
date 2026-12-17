@@ -100,6 +100,22 @@ A violation is answered with a 422, a body not in its format with a 400, both a 
 Route::get('/orders/{id}', #[Responds(OrderView::class)] fn(ShowOrder $query) => new Reply($orders->view($query)))->name('orders.show');
 ```
 
+## The routes for the document of OpenAPI
+
+With eugene-erg/assert-open-api, `OpenApi\RouteDescriber` describes the routes whose controllers or closures declare `#[Responds]`, for the bridge to make the operations of the document of:
+
+```php
+$described = (new RouteDescriber(
+    guards: ['sanctum' => 'bearer'],                          // the security scheme of a guard
+    defaultGuard: config('auth.defaults.guard'),
+    errors: config('assert.errors') === 'laravel' ? ErrorFormat::Laravel : ErrorFormat::Problem,
+))->describe(Route::getRoutes()->getRoutes());
+$described->routes;     // list of RouteDescription
+$described->warnings;   // a route of any method, without a name, behind a guard of no scheme
+```
+
+`blog/{page?}` is two paths, `/blog/{page}` and `/blog`, of one name; the patterns of `where()` go to the requirements, HEAD beside GET is left out, the tag is the controller without `Controller`. The request class is the argument of `#[FromRequest]`; its body is read in what the `RequestReader` consumes, or in multipart/form-data when it takes files. The middleware of the route gives the access: `auth` (or `auth:sanctum,api`) in the schemes of its guards, `can` may deny.
+
 ## Messages
 
 The messages are those of Assert, in English. For other languages, translate the violations with [eugene-erg/assert-icu-i18n-translator](https://github.com/EugeneErg/assert-icu-i18n-translator) before `Errors::messages()`.

@@ -10,7 +10,7 @@ final class OrderController
 {
     #[Responds(ShowOrder::class, 201)]
     #[Responds(status: 404)]
-    public function show(): void {}
+    public function show(ShowOrder $query): void {}
 
     public function bare(): void {}
 }
