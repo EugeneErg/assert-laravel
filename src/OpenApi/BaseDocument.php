@@ -43,8 +43,8 @@ final readonly class BaseDocument
 
         return (new DocumentMerger())->merge($document, $content, match (true) {
             preg_match('{\.ya?ml$}i', $base) !== 1 => new JsonDecoder(),
-            // ext-yaml where it is; symfony/yaml where it is not
-            !Decoders\YamlDecoder::isAvailable() && class_exists(Yaml::class) => new YamlDecoder(),
+            // symfony/yaml where it is: it keeps an empty map a map, which ext-yaml does not tell from a list
+            class_exists(Yaml::class) => new YamlDecoder(),
             default => new Decoders\YamlDecoder(),
         });
     }

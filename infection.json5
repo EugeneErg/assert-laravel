@@ -19,10 +19,9 @@
         // the tests have both the bridge and the console, the routing and assert-http: an application without one of
         // them cannot be made here
         "LogicalAnd": {
-            "ignore": ["EugeneErg\\AssertLaravel\\AssertServiceProvider::boot", "EugeneErg\\AssertLaravel\\AssertServiceProvider::register", "EugeneErg\\AssertLaravel\\OpenApi\\BaseDocument::merge::47"]
+            "ignore": ["EugeneErg\\AssertLaravel\\AssertServiceProvider::boot", "EugeneErg\\AssertLaravel\\AssertServiceProvider::register"]
         },
-        // the YAML of a base is read by ext-yaml, or by symfony/yaml without it: the tests have symfony/yaml and not
-        // ext-yaml, so the arm of ext-yaml and the one of neither cannot be told apart here
+        // the YAML of a base is read by symfony/yaml, or by ext-yaml without it: the tests have symfony/yaml
         "MatchArmRemoval": {
             "ignore": ["EugeneErg\\AssertLaravel\\OpenApi\\BaseDocument::merge::44"]
         },

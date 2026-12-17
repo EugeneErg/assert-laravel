@@ -194,9 +194,9 @@ final class DocumentCommandTest extends TestCase
 
         yield 'none' => ['', '', 'Cannot read the base'];
 
-        yield 'not YAML' => ['legacy.yaml', 'a: [b', 'The base is not YAML: Malformed'];
+        yield 'not YAML' => ['legacy.yaml', 'a: [b', 'base: Document is not valid YAML'];
 
-        yield 'YAML of no map' => ['legacy.yml', '- a', 'The base is YAML of no document: a map is.'];
+        yield 'YAML of no map' => ['legacy.yml', '- a', 'base: Document must be a mapping at the top level, got array.'];
 
         yield 'not one document with the routes' => ['legacy.json', '{"openapi": "3.0.3", "info": {"title": "Old", "version": "1"}, "paths": {}}', 'base.openapi: '];
     }
