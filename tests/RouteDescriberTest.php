@@ -91,12 +91,15 @@ final class RouteDescriberTest extends TestCase
             (new Route(['HEAD'], 'head', ['uses' => ProfileController::class]))->name('head'),
             (new Route(['HEAD', 'GET'], 'head-first', ['uses' => ProfileController::class]))->name('head-first'),
             new Route(['POST', 'PUT'], 'nameless', ['uses' => ProfileController::class]),
+            (new Route(['PATCH'], 'cached', ['uses' => ProfileController::class]))->name('generated::11R8ZSB2KhiLpHZC'),
             (new Route(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], 'almost', ['uses' => ProfileController::class]))->name('almost'),
         ]);
 
-        self::assertSame([['head'], ['get'], ['post', 'put'], ['get', 'post', 'put', 'patch', 'delete']], array_map(static fn(RouteDescription $route): array => $route->methods, $described->routes));
+        self::assertSame([['head'], ['get'], ['post', 'put'], ['patch'], ['get', 'post', 'put', 'patch', 'delete']], array_map(static fn(RouteDescription $route): array => $route->methods, $described->routes));
+        self::assertSame(['head', 'head-first', null, null, 'almost'], array_map(static fn(RouteDescription $route): ?string => $route->name, $described->routes));
         self::assertSame([
             'The route any answers any method: give it the methods it answers to describe it.',
+            ProfileController::class . '@__invoke has no name, the id of its operation: give it one by ->name().',
             ProfileController::class . '@__invoke has no name, the id of its operation: give it one by ->name().',
         ], $described->warnings);
     }
