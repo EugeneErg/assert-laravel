@@ -114,7 +114,7 @@ $described->routes;     // list of RouteDescription
 $described->warnings;   // a route of any method, without a name, behind a guard of no scheme
 ```
 
-`blog/{page?}` is two paths, `/blog/{page}` and `/blog`, of one name; the patterns of `where()` go to the requirements, HEAD beside GET is left out, the tag is the controller without `Controller`. The request class is the argument of `#[FromRequest]`; its body is read in what the `RequestReader` consumes, or in multipart/form-data when it takes files. The middleware of the route gives the access: `auth` (or `auth:sanctum,api`) in the schemes of its guards, `can` may deny.
+`blog/{page?}` is two paths, `/blog/{page}` and `/blog`, of one name; the patterns of `where()` go to the requirements, HEAD beside GET is left out, the tag is the controller without `Controller`. The request class is the argument of `#[FromRequest]`; its body is read in what the `RequestReader` consumes, or in multipart/form-data when it takes files. The middleware of the route gives the access: `auth` (or `auth:sanctum,api`) in the schemes of its guards, `can` may deny. A guard no scheme is given for is an error, not a route described as open: the document would lie. The summary and the description of an operation are the first paragraph of the PHPDoc of its controller or closure and the paragraphs after it.
 
 ### The document in the repository
 
@@ -128,6 +128,7 @@ With illuminate/console (every application has it), `php artisan assert:openapi`
     'openapi' => '3.1',                                           // 3.0, 3.1, 3.2
     'security_schemes' => ['bearer' => ['type' => 'bearer', 'format' => 'JWT']],  // basic, apiKey (name, in), openIdConnect (url)
     'guards' => ['sanctum' => 'bearer'],                          // the scheme of each guard
+    'servers' => ['https://api.example.com'],                     // or ['url' => …, 'description' => …] each
 ],
 ```
 

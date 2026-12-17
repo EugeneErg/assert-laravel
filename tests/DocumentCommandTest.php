@@ -72,21 +72,22 @@ final class DocumentCommandTest extends TestCase
     public function testWrittenThenCurrent(): void
     {
         $path = $this->directory . '/openapi.json';
-        [$status, $text] = $this->artisan([], ['assert' => ['openapi' => ['path' => $path, 'title' => 'Shop', 'version' => '2.0', 'security_schemes' => ['bearer' => ['type' => 'bearer']], 'guards' => ['sanctum' => 'bearer']], 'errors' => 'laravel']]);
+        [$status, $text] = $this->artisan([], ['assert' => ['openapi' => ['path' => $path, 'title' => 'Shop', 'version' => '2.0', 'security_schemes' => ['bearer' => ['type' => 'bearer']], 'guards' => ['sanctum' => 'bearer'], 'servers' => ['https://api.example.com', ['url' => 'https://staging.example.com', 'description' => 'Staging']]], 'errors' => 'laravel']]);
 
         self::assertSame(0, $status);
         self::assertStringContainsString('openapi.json is written: 3 routes.', $text);
         self::assertStringContainsString('The document does not say iban of Account.iban: no JSON Schema keyword', $text);
         self::assertStringContainsString('has no name, the id of its operation', $text);
 
-        /** @var array{openapi: string, info: array<string, string>, components: array{securitySchemes: array<string, mixed>, responses?: array<string, mixed>}, paths: array<string, array<string, array{security?: mixed}>>} $document what the file holds */
+        /** @var array{openapi: string, info: array<string, string>, servers?: mixed, components: array{securitySchemes: array<string, mixed>, responses?: array<string, mixed>}, paths: array<string, array<string, array{security?: mixed}>>} $document what the file holds */
         $document = json_decode((string) file_get_contents($path), true);
 
         self::assertSame(['3.1.0', ['title' => 'Shop', 'version' => '2.0'], ['bearer' => ['type' => 'http', 'scheme' => 'bearer']]], [$document['openapi'], $document['info'], $document['components']['securitySchemes']]);
         self::assertArrayHasKey('LaravelValidationFailed', $document['components']['responses'] ?? []);
+        self::assertSame([['url' => 'https://api.example.com'], ['url' => 'https://staging.example.com', 'description' => 'Staging']], $document['servers'] ?? null);
         self::assertSame([['bearer' => []]], $document['paths']['/api/account']['get']['security'] ?? null);
 
-        [$status, $text] = $this->artisan(['--check' => true], ['assert' => ['openapi' => ['path' => $path, 'title' => 'Shop', 'version' => '2.0', 'security_schemes' => ['bearer' => ['type' => 'bearer']], 'guards' => ['sanctum' => 'bearer']], 'errors' => 'laravel']]);
+        [$status, $text] = $this->artisan(['--check' => true], ['assert' => ['openapi' => ['path' => $path, 'title' => 'Shop', 'version' => '2.0', 'security_schemes' => ['bearer' => ['type' => 'bearer']], 'guards' => ['sanctum' => 'bearer'], 'servers' => ['https://api.example.com', ['url' => 'https://staging.example.com', 'description' => 'Staging']]], 'errors' => 'laravel']]);
 
         self::assertSame([0, true], [$status, str_contains($text, 'openapi.json is the document of the routes.')]);
     }
@@ -99,7 +100,7 @@ final class DocumentCommandTest extends TestCase
     {
         mkdir($this->directory);
         file_put_contents($this->directory . '/openapi.json', '{}');
-        [$status, $text] = $this->artisan(['--check' => true], ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.json']]]);
+        [$status, $text] = $this->artisan(['--check' => true], ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.json']]], []);
 
         self::assertSame(1, $status);
         self::assertStringContainsString('openapi.json is not the document of the routes: run php artisan assert:openapi and commit it.', $text);
@@ -112,7 +113,7 @@ final class DocumentCommandTest extends TestCase
      */
     public function testDefaultsAndAnotherFile(): void
     {
-        [$status] = $this->artisan(['path' => $this->directory . '/openapi.yaml'], ['assert' => ['openapi' => ['openapi' => '3.0.3']], 'auth' => ['defaults' => ['guard' => 'sanctum']]]);
+        [$status] = $this->artisan(['path' => $this->directory . '/openapi.yaml'], ['assert' => ['openapi' => ['openapi' => '3.0.3']], 'auth' => ['defaults' => ['guard' => 'sanctum']]], []);
         $yaml = (string) file_get_contents($this->directory . '/openapi.yaml');
 
         self::assertSame(0, $status);
@@ -146,7 +147,7 @@ final class DocumentCommandTest extends TestCase
     {
         $this->expectExceptionObject(new InvalidArgumentException($message));
 
-        $this->artisan([], ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.json'] + $config]]);
+        $this->artisan([], ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.json'] + $config]], []);
     }
 
     /**
@@ -170,6 +171,18 @@ final class DocumentCommandTest extends TestCase
         yield 'a scheme of no name' => [['security_schemes' => [['type' => 'bearer']]], $schemes];
 
         yield 'a scheme of no settings' => [['security_schemes' => ['bearer' => 'bearer']], $schemes];
+
+        $servers = 'assert.openapi.servers is a list of urls, or of ["url" => …, "description" => …].';
+
+        yield 'servers not a list' => [['servers' => 'https://api.example.com'], $servers];
+
+        yield 'a server of no url' => [['servers' => [['description' => 'Production']]], $servers];
+
+        yield 'a server of an empty url' => [['servers' => ['']], $servers];
+
+        yield 'a server of a description not a string' => [['servers' => [['url' => 'https://a.example.com', 'description' => 1]]], $servers];
+
+        yield 'a server not a string nor a map' => [['servers' => [1]], $servers];
     }
 
     public function testTheCommandOfTheProvider(): void

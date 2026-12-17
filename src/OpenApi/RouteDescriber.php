@@ -14,6 +14,7 @@ use EugeneErg\AssertLaravel\Http\Action;
 use EugeneErg\AssertLaravel\Http\RequestReader;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
 use EugeneErg\AssertOpenApi\Http\Access;
+use EugeneErg\AssertOpenApi\Http\Docblock;
 use EugeneErg\AssertOpenApi\Http\ErrorFormat;
 use EugeneErg\AssertOpenApi\Http\Requirement;
 use EugeneErg\AssertOpenApi\Http\ResponseDescription;
@@ -21,6 +22,7 @@ use EugeneErg\AssertOpenApi\Http\RouteDescription;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Route;
+use LogicException;
 use ReflectionClass;
 use ReflectionFunctionAbstract;
 use ReflectionMethod;
@@ -32,7 +34,8 @@ use ReflectionMethod;
  * A route of optional variables at its end is one path each ("/blog/{page?}" is "/blog/{page}" and "/blog"), of one
  * name; the patterns of where() go to the requirements; HEAD beside GET is left out, a route of any method is left
  * out with a warning. Access comes from the middleware of the route: "auth" in the security scheme of its guard,
- * "can" may deny.
+ * "can" may deny; a guard of no scheme is an error. The summary and the description of an operation come from the
+ * PHPDoc of its controller or closure.
  *
  *     $described = (new RouteDescriber(guards: ['sanctum' => 'bearer']))->describe(Route::getRoutes()->getRoutes());
  */
@@ -62,11 +65,14 @@ final readonly class RouteDescriber
 
     /**
      * @param iterable<Route> $routes
+     *
+     * @throws LogicException the routes behind a guard no security scheme is given for, all of them
      */
     public function describe(iterable $routes): Described
     {
         $described = [];
         $warnings = [];
+        $errors = [];
 
         foreach ($routes as $route) {
             $found = Action::of($route);
@@ -98,8 +104,9 @@ final readonly class RouteDescriber
                 $warnings[] = \sprintf('%s has no name, the id of its operation: give it one by ->name().', $label);
             }
 
-            $access = $this->access($route, $name ?? $label, $warnings);
+            $access = $this->access($route, $name ?? $label, $errors);
             $request = self::request($action);
+            $docblock = Docblock::of($action);
 
             foreach (self::paths($route->uri()) as $path) {
                 $described[] = new RouteDescription(
@@ -113,8 +120,14 @@ final readonly class RouteDescriber
                     $access,
                     $this->errors,
                     $action instanceof ReflectionMethod ? [preg_replace('{Controller$}', '', $action->getDeclaringClass()->getShortName()) ?? ''] : [],
+                    summary: $docblock->summary,
+                    description: $docblock->description,
                 );
             }
+        }
+
+        if ($errors !== []) {
+            throw new LogicException(implode("\n", $errors));
         }
 
         return new Described($described, $warnings);
@@ -191,11 +204,12 @@ final readonly class RouteDescriber
 
     /**
      * Who the route lets in, by its middleware: "auth" (or Authenticate) in the scheme of each guard it names,
-     * "can" (or Authorize) may deny.
+     * "can" (or Authorize) may deny. A guard no security scheme is given for is an error: the document would call
+     * the route open.
      *
-     * @param list<string> $warnings
+     * @param list<string> $errors
      */
-    private function access(Route $route, string $name, array &$warnings): ?Access
+    private function access(Route $route, string $name, array &$errors): ?Access
     {
         $guards = [];
         $mayDeny = false;
@@ -221,7 +235,7 @@ final readonly class RouteDescriber
             if (isset($this->guards[$guard])) {
                 $requirements[] = new Requirement($this->guards[$guard]);
             } else {
-                $warnings[] = \sprintf('The route %s is behind the guard %s, which no security scheme is given for: it is described as open to it.', $name, $guard);
+                $errors[] = \sprintf('The route %s is behind the guard %s, which no security scheme is given for: give the guard its scheme.', $name, $guard);
             }
         }
 
