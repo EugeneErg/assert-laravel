@@ -21,6 +21,10 @@
         "LogicalAnd": {
             "ignore": ["EugeneErg\\AssertLaravel\\AssertServiceProvider::boot", "EugeneErg\\AssertLaravel\\AssertServiceProvider::register"]
         },
+        // the YAML of a base is read by symfony/yaml, or by ext-yaml without it: the tests have symfony/yaml
+        "MatchArmRemoval": {
+            "ignore": ["EugeneErg\\AssertLaravel\\OpenApi\\BaseDocument::merge::44"]
+        },
         "ProtectedVisibility": {
             "ignore": ["EugeneErg\\AssertLaravel\\ValidatesWithAssert"]
         }

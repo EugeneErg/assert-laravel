@@ -26,6 +26,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Output\OutputInterface;
+use EugeneErg\AssertLaravel\OpenApi\BaseDocument;
+use EugeneErg\AssertLaravel\OpenApi\YamlDecoder;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -42,8 +45,27 @@ use Symfony\Component\Console\Output\BufferedOutput;
 #[UsesClass(ResponseWriter::class)]
 #[UsesClass(Responder::class)]
 #[UsesClass(Action::class)]
+#[CoversClass(BaseDocument::class)]
+#[CoversClass(YamlDecoder::class)]
 final class DocumentCommandTest extends TestCase
 {
+    /** an older document: the route account described anew, with a schema only it needed, a path the routes have not */
+    private const string LEGACY = <<<'JSON'
+        {
+            "openapi": "3.1.0",
+            "info": {"title": "Old", "version": "1"},
+            "paths": {
+                "/api/account": {
+                    "get": {"responses": {"200": {"description": "Old", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OldAccount"}}}}}},
+                    "post": {"responses": {"204": {"description": "Made"}}}
+                },
+                "/legacy": {"get": {"responses": {"204": {"description": "Gone"}}}}
+            },
+            "info": {"title": "Old twice, which JSON reads and YAML does not", "version": "1"},
+            "components": {"schemas": {"OldAccount": {"type": "object"}}}
+        }
+        JSON;
+
     private string $directory = '';
 
     #[Override]
@@ -96,6 +118,93 @@ final class DocumentCommandTest extends TestCase
      * @throws BindingResolutionException
      * @throws ExceptionInterface
      */
+    public function testLaidIntoABase(): void
+    {
+        $path = $this->directory . '/openapi.json';
+        $base = $this->base('legacy.json', self::LEGACY);
+        $config = ['assert' => ['openapi' => ['path' => $path]]];
+        [$status, $text] = $this->artisan(['--base' => $base], $config, []);
+
+        self::assertSame(0, $status);
+        self::assertStringContainsString('The routes replace 2 of the base ' . $base . ' (-v lists them).', $text);
+
+        /** @var array{paths: array<string, array<string, mixed>>, components: array{schemas?: array<string, mixed>}} $document what the file holds */
+        $document = json_decode((string) file_get_contents($path), true);
+
+        self::assertSame(['/api/account', '/legacy', '/api/accounts', '/orders/{id}'], array_keys($document['paths']));
+        self::assertSame(['get', 'post'], array_keys($document['paths']['/api/account'] ?? []));
+        self::assertArrayNotHasKey('OldAccount', $document['components']['schemas'] ?? []);
+
+        [$status, $text] = $this->artisan(['--base' => $base, '--check' => true], $config, [], OutputInterface::VERBOSITY_VERBOSE);
+
+        self::assertSame(0, $status);
+        self::assertStringContainsString('openapi.json is the document of the routes.', $text);
+        self::assertStringContainsString(': GET /api/account', $text);
+        self::assertSame(1, $this->artisan(['--check' => true], $config, [])[0]);
+    }
+
+    /**
+     * @throws BindingResolutionException
+     * @throws ExceptionInterface
+     */
+    public function testABaseOfTheConfigurationInYaml(): void
+    {
+        $base = $this->base('legacy.yaml', "openapi: 3.1.0\ninfo: { title: Old, version: '1' }\npaths:\n  /legacy: { get: { responses: { '204': { description: Gone } } } }\n");
+        $config = ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.yaml', 'base' => $base]]];
+
+        self::assertSame(0, $this->artisan([], $config, [])[0]);
+        self::assertStringContainsString('/legacy:', (string) file_get_contents($this->directory . '/openapi.yaml'));
+        self::assertSame(0, $this->artisan(['--base' => ''], $config, [])[0]);
+        self::assertStringNotContainsString('/legacy:', (string) file_get_contents($this->directory . '/openapi.yaml'));
+    }
+
+    /**
+     * @throws BindingResolutionException
+     * @throws ExceptionInterface
+     */
+    public function testTheWarningsOfTheMerge(): void
+    {
+        $base = $this->base('legacy.json', '{"openapi": "3.1.0", "info": {"title": "Old", "version": "1"}, "paths": {"/orders/{order}": {"parameters": [{"name": "order", "in": "path", "required": true, "schema": {"type": "string"}}], "get": {"responses": {"204": {"description": "Old"}}}, "delete": {"responses": {"204": {"description": "Gone"}}}}}}');
+        [$status, $text] = $this->artisan(['--base' => $base], ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.json']]], []);
+
+        self::assertSame(0, $status);
+        self::assertStringContainsString('The routes have /orders/{id} where the base has /orders/{order}', $text);
+    }
+
+    /**
+     * @throws BindingResolutionException
+     * @throws ExceptionInterface
+     */
+    #[DataProvider('provideABaseRefusedCases')]
+    public function testABaseRefused(string $name, string $content, string $error): void
+    {
+        $base = $name === '' ? $this->directory . '/none.json' : $this->base($name, $content);
+        [$status, $text] = $this->artisan(['--base' => $base], ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.json']]], []);
+
+        self::assertSame(1, $status);
+        self::assertStringContainsString($error, $text);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideABaseRefusedCases(): iterable
+    {
+        yield 'the document written' => ['openapi.json', self::LEGACY, 'is the document written: give the older document, kept apart'];
+
+        yield 'none' => ['', '', 'Cannot read the base'];
+
+        yield 'not YAML' => ['legacy.yaml', 'a: [b', 'base: Document is not valid YAML'];
+
+        yield 'YAML of no map' => ['legacy.yml', '- a', 'base: Document must be a mapping at the top level, got array.'];
+
+        yield 'not one document with the routes' => ['legacy.json', '{"openapi": "3.0.3", "info": {"title": "Old", "version": "1"}, "paths": {}}', 'base.openapi: '];
+    }
+
+    /**
+     * @throws BindingResolutionException
+     * @throws ExceptionInterface
+     */
     public function testCheckedAndBehind(): void
     {
         mkdir($this->directory);
@@ -134,6 +243,14 @@ final class DocumentCommandTest extends TestCase
         $document = json_decode((string) file_get_contents($path), true);
 
         self::assertSame([['session' => []]], $document['paths']['/api/account']['get']['security'] ?? null);
+    }
+
+    private function base(string $name, string $content): string
+    {
+        is_dir($this->directory) || mkdir($this->directory);
+        file_put_contents($this->directory . '/' . $name, $content);
+
+        return $this->directory . '/' . $name;
     }
 
     /**
@@ -203,7 +320,7 @@ final class DocumentCommandTest extends TestCase
      * @throws BindingResolutionException
      * @throws ExceptionInterface
      */
-    private function artisan(array $input, array $config, array $middleware = ['auth:sanctum']): array
+    private function artisan(array $input, array $config, array $middleware = ['auth:sanctum'], int $verbosity = OutputInterface::VERBOSITY_NORMAL): array
     {
         $app = new ConsoleContainer();
         Container::setInstance($app);
@@ -216,7 +333,7 @@ final class DocumentCommandTest extends TestCase
         $app->instance(Router::class, $router);
         $command = new DocumentCommand();
         $command->setLaravel($app);
-        $output = new BufferedOutput();
+        $output = new BufferedOutput($verbosity);
         $status = $command->run(new ArrayInput($input), $output);
 
         return [$status, (string) preg_replace('{\s+}', ' ', $output->fetch())];

@@ -19,7 +19,7 @@
     },
     "require-dev": {
         "eugene-erg/assert-http": "^0.7.1",
-        "eugene-erg/assert-open-api": "^0.13",
+        "eugene-erg/assert-open-api": "^0.14",
         "friendsofphp/php-cs-fixer": "^3.95",
         "illuminate/config": "^11.0 || ^12.0 || ^13.0",
         "illuminate/console": "^11.0 || ^12.0 || ^13.0",
@@ -31,12 +31,14 @@
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "phpunit/phpunit": "^12.0"
+        "phpunit/phpunit": "^12.0",
+        "symfony/yaml": "^7.0 || ^8.0"
     },
     "suggest": {
         "eugene-erg/assert-http": "requests and responses of Laravel and its HTTP client read and written by the attributes of a class",
         "eugene-erg/assert-icu-i18n-translator": "for the messages in the language of the request",
-        "eugene-erg/assert-open-api": "RouteDescriber and the command assert:openapi: the document of OpenAPI of the routes"
+        "eugene-erg/assert-open-api": "RouteDescriber and the command assert:openapi: the document of OpenAPI of the routes",
+        "symfony/yaml": "to read a base document in YAML (assert:openapi --base) without ext-yaml"
     },
     "autoload": {
         "psr-4": {

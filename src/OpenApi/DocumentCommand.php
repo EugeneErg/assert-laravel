@@ -42,7 +42,7 @@ use RuntimeException;
 final class DocumentCommand extends Command
 {
     /** @var string */
-    protected $signature = 'assert:openapi {path? : The file of the document, JSON or YAML by its name} {--check : Only check the file is current: fails when it is not}';
+    protected $signature = 'assert:openapi {path? : The file of the document, JSON or YAML by its name} {--check : Only check the file is current: fails when it is not} {--base= : An older document, JSON or YAML, the routes are laid into}';
 
     /** @var string */
     protected $description = 'Writes the document of OpenAPI of the routes, or checks it is current';
@@ -76,12 +76,30 @@ final class DocumentCommand extends Command
             $this->warn($warning);
         }
 
+        $base = $this->option('base') ?? $config->get('assert.openapi.base');
+
+        try {
+            $merged = \is_string($base) && $base !== '' ? (new BaseDocument($base))->merge($document, $file->path) : null;
+        } catch (RuntimeException $exception) { // MergeException among them
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        foreach ($merged === null ? [] : $merged->warnings as $warning) {
+            $this->warn($warning);
+        }
+
+        if ($merged !== null && $merged->replaced !== []) {
+            $this->line(\sprintf('The routes replace %d of the base %s%s', \count($merged->replaced), $base, $this->output->isVerbose() ? ': ' . implode(', ', $merged->replaced) : ' (-v lists them).'));
+        }
+
         foreach ($document->unexpressed as $unexpressed) {
             $this->line(\sprintf('The document does not say %s of %s: %s', $unexpressed->rule, $unexpressed->path, $unexpressed->reason));
         }
 
         if ($this->option('check') === true) {
-            if ($file->isCurrent($document->openapi)) {
+            if ($file->isCurrent($merged ?? $document->openapi)) {
                 $this->info(\sprintf('%s is the document of the routes.', $file->path));
 
                 return self::SUCCESS;
@@ -92,7 +110,7 @@ final class DocumentCommand extends Command
             return self::FAILURE;
         }
 
-        $file->write($document->openapi);
+        $file->write($merged ?? $document->openapi);
         $this->info(\sprintf('%s is written: %d routes.', $file->path, \count($described->routes)));
 
         return self::SUCCESS;
