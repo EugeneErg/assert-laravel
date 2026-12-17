@@ -18,6 +18,7 @@ use Laravel\SerializableClosure\UnsignedSerializableClosure;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use EugeneErg\AssertLaravel\Http\Reply;
+use EugeneErg\AssertLaravel\Http\Responder;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
 use EugeneErg\AssertLaravel\Tests\Fixtures\Line;
 use EugeneErg\AssertLaravel\Tests\Fixtures\ShowOrder;
@@ -42,6 +43,7 @@ use ReflectionException;
  */
 #[CoversClass(AssertServiceProvider::class)]
 #[CoversClass(Reply::class)]
+#[CoversClass(Responder::class)]
 #[CoversClass(ProblemException::class)]
 #[UsesClass(RequestReader::class)]
 #[UsesClass(ResponseWriter::class)]
@@ -282,6 +284,18 @@ final class ControllersTest extends TestCase
         $this->app->instance(ResponseWriter::class, new ResponseWriter(new Form()));
 
         self::assertSame('note=n', (new Reply(new ShowOrder(7, 'r', note: 'n')))->toResponse(Request::create('/'))->getContent());
+    }
+
+    /**
+     * @throws LogicException
+     */
+    public function testARespondentNotTold(): void
+    {
+        $request = Request::create('/orders/7');
+        $route = (new Route('GET', '/orders/{id}', static fn(): null => null))->setAction(['uses' => OrderController::class . '@bare']);
+        $request->setRouteResolver(static fn(): Route => $route);
+
+        self::assertSame(200, (new Responder())->respond(new Reply(new ShowOrder(7, 'r')), $request)->getStatusCode());
     }
 
     private function request(string $uri, string $id): void
