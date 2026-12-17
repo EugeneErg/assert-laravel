@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace EugeneErg\AssertLaravel;
 
+use EugeneErg\AssertHttp\Answers;
 use EugeneErg\AssertHttp\Attributes\FromRequest;
+use EugeneErg\AssertHttp\Problems\Failure;
+use EugeneErg\AssertLaravel\Http\CallableDispatcher;
+use EugeneErg\AssertLaravel\Http\ControllerDispatcher;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\Response;
+use Illuminate\Routing\Contracts\CallableDispatcher as DispatchesCallables;
+use Illuminate\Routing\Contracts\ControllerDispatcher as Dispatches;
 use EugeneErg\AssertHttp\Problems\Problem;
 use EugeneErg\AssertHttp\UnreadableInput;
 use EugeneErg\AssertLaravel\Http\ProblemException;
@@ -27,8 +35,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * A class marked #[FromRequest] is what the container gives a controller that asks for one: read from the request
  * and checked. A violation (422) and a body not in its format (400) are a ProblemException, answered as a Problem in
  * application/problem+json; with the configuration "assert.errors" of "laravel", the ValidationException of Laravel
- * and a BadRequestHttpException, written as Laravel writes them. Discovered by Laravel; bind a RequestReader of your
- * own to read your formats.
+ * and a BadRequestHttpException, written as Laravel writes them. A controller may return its data itself: its return
+ * type and #[Status] are its answer, and a Failure thrown is its Problem. Discovered by Laravel; bind a RequestReader
+ * of your own to read your formats.
  */
 final class AssertServiceProvider extends ServiceProvider
 {
@@ -59,13 +68,43 @@ final class AssertServiceProvider extends ServiceProvider
                 }
             });
         });
+
+        if (interface_exists(Dispatches::class) && class_exists(Answers::class)) {
+            $this->dispatchers();
+        }
     }
 
     /**
-     * The command assert:openapi, when the bridge and the console are there.
+     * The dispatchers of Laravel, so what a controller or a closure of a return type returned is written as its
+     * answer; a dispatcher of the application is kept inside.
+     */
+    private function dispatchers(): void
+    {
+        if (!$this->app->bound(Dispatches::class)) {
+            $this->app->singleton(Dispatches::class, static fn(\Illuminate\Container\Container $app): Dispatches => new \Illuminate\Routing\ControllerDispatcher($app));
+        }
+
+        $this->app->extend(Dispatches::class, static fn(Dispatches $dispatcher, Container $app): Dispatches => new ControllerDispatcher($dispatcher, $app));
+        $this->app->extend(DispatchesCallables::class, static fn(DispatchesCallables $dispatcher, Container $app): DispatchesCallables => new CallableDispatcher($dispatcher, $app));
+    }
+
+    /**
+     * The command assert:openapi, when the bridge and the console are there; a Failure as its Problem, not reported.
      */
     public function boot(): void
     {
+        if (interface_exists(Failure::class)) {
+            $this->callAfterResolving(ExceptionHandler::class, static function (ExceptionHandler $handler): void {
+                if (method_exists($handler, 'renderable')) {
+                    $handler->renderable(static fn(Failure $failure): Response => (new ProblemException($failure->problem()))->render());
+                }
+
+                if (method_exists($handler, 'dontReport')) {
+                    $handler->dontReport(Failure::class);
+                }
+            });
+        }
+
         if (class_exists(DocumentBuilder::class) && class_exists(Command::class)) {
             $this->commands([DocumentCommand::class]);
         }

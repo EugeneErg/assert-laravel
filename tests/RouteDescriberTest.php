@@ -15,6 +15,9 @@ use EugeneErg\AssertLaravel\OpenApi\RouteDescriber;
 use EugeneErg\AssertLaravel\Tests\Fixtures\OrderController;
 use EugeneErg\AssertLaravel\Tests\Fixtures\ProfileController;
 use EugeneErg\AssertLaravel\Tests\Fixtures\ShowOrder;
+use EugeneErg\AssertLaravel\Tests\Fixtures\Line;
+use EugeneErg\AssertLaravel\Tests\Fixtures\TypedController;
+use EugeneErg\AssertHttp\Problems\Problem;
 use EugeneErg\AssertLaravel\Tests\Fixtures\Upload;
 use EugeneErg\AssertOpenApi\Http\Access;
 use EugeneErg\AssertOpenApi\Http\ErrorFormat;
@@ -114,6 +117,37 @@ final class RouteDescriberTest extends TestCase
         ]);
 
         self::assertSame([['invokable', ['Profile']], ['closure', []]], array_map(static fn(RouteDescription $route): array => [$route->name, $route->tags], $described->routes));
+    }
+
+    public function testAnswersOfTheReturnTypeAndFailuresOfThrows(): void
+    {
+        $described = (new RouteDescriber())->describe([
+            (new Route(['GET'], 'show', ['uses' => TypedController::class . '@show']))->name('show'),
+            (new Route(['POST'], 'create', ['uses' => TypedController::class . '@create']))->name('create'),
+            (new Route(['DELETE'], 'delete', ['uses' => TypedController::class . '@delete']))->name('delete'),
+            (new Route(['GET'], 'invokable', ['uses' => TypedController::class]))->name('invokable'),
+            (new Route(['GET'], 'legacy', ['uses' => TypedController::class . '@legacy']))->name('legacy'),
+            (new Route(['GET'], 'model', ['uses' => TypedController::class . '@model']))->name('model'),
+            (new Route(['GET'], 'closure', static fn(): Line => new Line('A', 1)))->name('closure'),
+        ]);
+
+        self::assertEquals(
+            [
+                'show' => [
+                    new ResponseDescription(200, Line::class, 'application/json'),
+                    new ResponseDescription(404, Problem::class, 'application/problem+json'),
+                    new ResponseDescription(409, Problem::class, 'application/problem+json'),
+                ],
+                'create' => [new ResponseDescription(201, Line::class, 'application/json')],
+                'delete' => [new ResponseDescription(204)],
+                'invokable' => [new ResponseDescription(200, Line::class, 'application/json')],
+                'closure' => [new ResponseDescription(200, Line::class, 'application/json')],
+            ],
+            array_combine(
+                array_map(static fn(RouteDescription $route): string => (string) $route->name, $described->routes),
+                array_map(static fn(RouteDescription $route): array => $route->responses, $described->routes),
+            ),
+        );
     }
 
     public function testTheMediaTypesAndTheErrors(): void

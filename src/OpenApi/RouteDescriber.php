@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace EugeneErg\AssertLaravel\OpenApi;
 
 use EugeneErg\AssertHttp\Attributes\FromRequest;
+use EugeneErg\AssertHttp\Answers;
 use EugeneErg\AssertHttp\Attributes\Responds;
+use EugeneErg\AssertHttp\Failures;
+use EugeneErg\AssertHttp\Problems\Problem;
 use EugeneErg\AssertHttp\Fields;
 use EugeneErg\AssertHttp\Files;
 use EugeneErg\AssertHttp\ReadsRequests;
@@ -26,10 +29,12 @@ use LogicException;
 use ReflectionClass;
 use ReflectionFunctionAbstract;
 use ReflectionMethod;
+use EugeneErg\AssertHttp\Problems\Failure;
 
 /**
  * The routes of Laravel described for the document of OpenAPI. A route is described when its controller or closure
- * declares what it answers by #[Responds]; the others are not this package's.
+ * declares what it answers by #[Responds], or returns a class of its data (or void); the others are not this
+ * package's. The statuses of the failures in its @throws are Problems.
  *
  * A route of optional variables at its end is one path each ("/blog/{page?}" is "/blog/{page}" and "/blog"), of one
  * name; the patterns of where() go to the requirements; HEAD beside GET is left out, a route of any method is left
@@ -76,8 +81,9 @@ final readonly class RouteDescriber
 
         foreach ($routes as $route) {
             $found = Action::of($route);
+            $answers = $found === null ? [] : Answers::of($found[1], Action::REPLIES);
 
-            if ($found === null || Responds::of($found[1]) === []) {
+            if ($found === null || $answers === []) {
                 continue;
             }
 
@@ -116,7 +122,7 @@ final readonly class RouteDescriber
                     $request,
                     $request !== null && Files::taken($request) ? ['multipart/form-data'] : array_values(array_diff($this->reader->consumes(), ['multipart/form-data'])),
                     self::requirements($route, $path),
-                    $this->responses($action),
+                    $this->responses($answers, Failures::of($action)),
                     $access,
                     $this->errors,
                     $action instanceof ReflectionMethod ? [preg_replace('{Controller$}', '', $action->getDeclaringClass()->getShortName()) ?? ''] : [],
@@ -192,14 +198,27 @@ final readonly class RouteDescriber
     }
 
     /**
+     * The answers of an action, and a Problem for each status its failures have.
+     *
+     * @param list<Responds>              $answers
+     * @param list<class-string<Failure>> $failures
+     *
      * @return list<ResponseDescription>
+     *
+     * @throws LogicException a failure without its status
      */
-    private function responses(ReflectionFunctionAbstract $action): array
+    private function responses(array $answers, array $failures): array
     {
-        return array_map(
+        $responses = array_map(
             fn(Responds $responds): ResponseDescription => new ResponseDescription($responds->status, $responds->class, $responds->class === null ? null : $this->writer->produces()),
-            Responds::of($action),
+            $answers,
         );
+
+        foreach (array_unique(array_map(Failures::status(...), $failures)) as $status) {
+            $responses[] = new ResponseDescription($status, Problem::class, 'application/problem+json');
+        }
+
+        return $responses;
     }
 
     /**

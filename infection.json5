@@ -16,9 +16,10 @@
         "ArrayItemRemoval": {
             "ignore": ["EugeneErg\\AssertLaravel\\Http\\Action::uncached"]
         },
-        // the tests have both the bridge and the console: an application without one of them cannot be made here
+        // the tests have both the bridge and the console, the routing and assert-http: an application without one of
+        // them cannot be made here
         "LogicalAnd": {
-            "ignore": ["EugeneErg\\AssertLaravel\\AssertServiceProvider::boot"]
+            "ignore": ["EugeneErg\\AssertLaravel\\AssertServiceProvider::boot", "EugeneErg\\AssertLaravel\\AssertServiceProvider::register"]
         },
         "ProtectedVisibility": {
             "ignore": ["EugeneErg\\AssertLaravel\\ValidatesWithAssert"]
