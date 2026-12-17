@@ -23,6 +23,22 @@
                 "tags": [
                     "Account"
                 ]
+            },
+            "post": {
+                "responses": {
+                    "204": {
+                        "description": "Made"
+                    }
+                }
+            }
+        },
+        "/legacy": {
+            "get": {
+                "responses": {
+                    "204": {
+                        "description": "Gone"
+                    }
+                }
             }
         },
         "/api/accounts": {
@@ -141,14 +157,6 @@
             }
         }
     },
-    "tags": [
-        {
-            "name": "Account"
-        },
-        {
-            "name": "Order"
-        }
-    ],
     "components": {
         "schemas": {
             "Problem": {
@@ -288,5 +296,13 @@
                 }
             }
         }
-    }
+    },
+    "tags": [
+        {
+            "name": "Account"
+        },
+        {
+            "name": "Order"
+        }
+    ]
 }
