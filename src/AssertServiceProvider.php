@@ -8,6 +8,9 @@ use EugeneErg\AssertHttp\Attributes\FromRequest;
 use EugeneErg\AssertHttp\Problems\Problem;
 use EugeneErg\AssertHttp\UnreadableInput;
 use EugeneErg\AssertLaravel\Http\ProblemException;
+use EugeneErg\AssertLaravel\OpenApi\DocumentCommand;
+use EugeneErg\AssertOpenApi\Http\DocumentBuilder;
+use Illuminate\Console\Command;
 use EugeneErg\AssertLaravel\Http\Responder;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
 use EugeneErg\AssertLaravel\Http\RequestReader;
@@ -56,6 +59,16 @@ final class AssertServiceProvider extends ServiceProvider
                 }
             });
         });
+    }
+
+    /**
+     * The command assert:openapi, when the bridge and the console are there.
+     */
+    public function boot(): void
+    {
+        if (class_exists(DocumentBuilder::class) && class_exists(Command::class)) {
+            $this->commands([DocumentCommand::class]);
+        }
     }
 
     /**
