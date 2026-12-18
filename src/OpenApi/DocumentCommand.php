@@ -75,6 +75,8 @@ final class DocumentCommand extends Command
             SecuritySchemes::of(self::schemes($config->get('assert.openapi.security_schemes', []))),
             self::version(self::string($config->get('assert.openapi.openapi'), '3.1')),
             servers: self::servers($config->get('assert.openapi.servers', [])),
+            // an example is a promise to the reader: only when asked
+            examples: $config->get('assert.openapi.examples') === true,
         ))->build($described->routes);
         $path = $this->argument('path');
         $file = new DocumentFile(\is_string($path) ? $path : self::string($config->get('assert.openapi.path'), 'openapi.json'));
