@@ -146,6 +146,7 @@ With illuminate/console (every application has it), `php artisan assert:openapi`
     'guards' => ['sanctum' => 'bearer'],                          // the scheme of each guard
     'servers' => ['https://api.example.com'],                     // or ['url' => …, 'description' => …] each
     'base' => base_path('legacy.json'),                           // an older document, see below; none by default
+    'examples' => false,                                          // an example of each pattern: a promise to readers
 ],
 ```
 

@@ -13,6 +13,7 @@ use EugeneErg\AssertLaravel\OpenApi\Described;
 use EugeneErg\AssertLaravel\OpenApi\DocumentCommand;
 use EugeneErg\AssertLaravel\OpenApi\RouteDescriber;
 use EugeneErg\AssertLaravel\Tests\Fixtures\AccountController;
+use EugeneErg\AssertLaravel\Tests\Fixtures\TypedController;
 use EugeneErg\AssertLaravel\Tests\Fixtures\ConsoleContainer;
 use EugeneErg\AssertLaravel\Tests\Fixtures\OrderController;
 use Illuminate\Config\Repository;
@@ -113,6 +114,20 @@ final class DocumentCommandTest extends TestCase
         [$status, $text] = $this->artisan(['--check' => true], ['assert' => ['openapi' => ['path' => $path, 'title' => 'Shop', 'version' => '2.0', 'security_schemes' => ['bearer' => ['type' => 'bearer']], 'guards' => ['sanctum' => 'bearer'], 'servers' => ['https://api.example.com', ['url' => 'https://staging.example.com', 'description' => 'Staging']]], 'errors' => 'laravel']]);
 
         self::assertSame([0, true], [$status, str_contains($text, 'openapi.json is the document of the routes.')]);
+    }
+
+    /**
+     * @throws BindingResolutionException
+     * @throws ExceptionInterface
+     */
+    public function testExamplesWhenAsked(): void
+    {
+        $path = $this->directory . '/openapi.json';
+
+        self::assertSame(0, $this->artisan([], ['assert' => ['openapi' => ['path' => $path]]], [], line: true)[0]);
+        self::assertStringNotContainsString('"examples"', (string) file_get_contents($path));
+        self::assertSame(0, $this->artisan([], ['assert' => ['openapi' => ['path' => $path, 'examples' => true]]], [], line: true)[0]);
+        self::assertStringContainsString('"examples": [ "A" ]', (string) preg_replace('{\s+}', ' ', (string) file_get_contents($path)));
     }
 
     /**
@@ -347,7 +362,7 @@ final class DocumentCommandTest extends TestCase
      * @throws BindingResolutionException
      * @throws ExceptionInterface
      */
-    private function artisan(array $input, array $config, array $middleware = ['auth:sanctum'], int $verbosity = OutputInterface::VERBOSITY_NORMAL, array $wheres = []): array
+    private function artisan(array $input, array $config, array $middleware = ['auth:sanctum'], int $verbosity = OutputInterface::VERBOSITY_NORMAL, array $wheres = [], bool $line = false): array
     {
         $app = new ConsoleContainer();
         Container::setInstance($app);
@@ -357,6 +372,10 @@ final class DocumentCommandTest extends TestCase
         $router->get('api/account', ['uses' => AccountController::class . '@show'])->name('account')->middleware($middleware);
         $router->post('api/accounts', ['uses' => AccountController::class . '@show']);
         $router->get('orders/{id}', ['uses' => OrderController::class . '@show'])->name('order');
+
+        if ($line) {
+            $router->post('lines', ['uses' => TypedController::class . '@create'])->name('line');
+        }
 
         if ($wheres !== []) {
             $router->get('codes/{code}', ['uses' => AccountController::class . '@show'])->name('code')->where($wheres);
