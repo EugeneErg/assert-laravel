@@ -6,6 +6,7 @@ namespace EugeneErg\AssertLaravel\OpenApi;
 
 use EugeneErg\OpenApi\Exceptions\InvalidDocumentOpenapiException;
 use EugeneErg\OpenApi\Serialization\DecoderInterface;
+use EugeneErg\OpenApi\Serialization\Structure;
 use Override;
 use stdClass;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -13,7 +14,7 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * YAML read by symfony/yaml, for an application without ext-yaml: the same document and the same errors as the
- * decoder of eugene-erg/open-api over ext-yaml gives.
+ * decoder of eugene-erg/open-api over ext-yaml gives, brought to the shape of JSON by its Structure.
  *
  * @internal
  */
@@ -31,7 +32,6 @@ final readonly class YamlDecoder implements DecoderInterface
             throw new InvalidDocumentOpenapiException('Document is not valid YAML: ' . $exception->getMessage());
         }
 
-        // not by Structure::toObject(), which would make an empty map a list
-        return $document instanceof stdClass ? $document : throw new InvalidDocumentOpenapiException(\sprintf('Document must be a mapping at the top level, got %s.', get_debug_type($document)));
+        return Structure::toObject($document);
     }
 }

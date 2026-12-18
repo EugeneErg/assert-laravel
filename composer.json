@@ -32,7 +32,8 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^12.0",
-        "symfony/yaml": "^7.0 || ^8.0"
+        "symfony/yaml": "^7.0 || ^8.0",
+        "eugene-erg/open-api": "^2.2.1"
     },
     "suggest": {
         "eugene-erg/assert-http": "requests and responses of Laravel and its HTTP client read and written by the attributes of a class",
@@ -80,5 +81,8 @@
                 "EugeneErg\\AssertLaravel\\AssertServiceProvider"
             ]
         }
+    },
+    "conflict": {
+        "eugene-erg/open-api": "<2.2.1"
     }
 }
