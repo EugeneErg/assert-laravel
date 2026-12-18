@@ -33,6 +33,14 @@ use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use EugeneErg\AssertLaravel\Tests\Fixtures\AppAuthenticate;
+use EugeneErg\AssertLaravel\Tests\Fixtures\GuardedController;
+use EugeneErg\AssertLaravel\Tests\Fixtures\LegacyController;
+use Illuminate\Auth\Middleware\AuthenticateWithBasicAuth;
+use Illuminate\Auth\Middleware\Authorize;
+use Illuminate\Container\Container;
+use Illuminate\Events\Dispatcher;
+use Illuminate\Routing\Router;
 
 /**
  * @internal
@@ -166,6 +174,43 @@ final class RouteDescriberTest extends TestCase
         self::assertSame(['text/plain; charset=utf-8', null], array_map(static fn(ResponseDescription $response): ?string => $response->mediaType, $show->responses));
     }
 
+    /**
+     * The middleware as the router runs it: of the controller, of groups, of aliases of the application.
+     */
+    public function testAccessOfTheRouter(): void
+    {
+        $app = new Container();
+        $router = new Router(new Dispatcher($app), $app);
+        $router->aliasMiddleware('auth', AppAuthenticate::class);
+        $router->aliasMiddleware('auth.basic', AuthenticateWithBasicAuth::class);
+        $router->aliasMiddleware('can', Authorize::class);
+        $router->middlewareGroup('admin', ['auth:web', 'can:admin']);
+        $router->get('show', [GuardedController::class, 'show'])->name('show');
+        $router->get('edit', [GuardedController::class, 'edit'])->name('edit');
+        $router->get('open', [GuardedController::class, 'open'])->name('open');
+        $router->get('admin', [ProfileController::class, '__invoke'])->middleware('admin')->name('admin');
+        $router->get('legacy', [LegacyController::class, 'show'])->name('legacy');
+        $router->get('basic', [ProfileController::class, '__invoke'])->middleware('auth.basic')->name('basic');
+        $router->get('without', [GuardedController::class, 'show'])->withoutMiddleware('auth:sanctum')->name('without');
+        $described = (new RouteDescriber(['web' => 'session', 'sanctum' => 'bearer', 'api' => 'key'], router: $router))->describe($router->getRoutes()->getRoutes());
+
+        self::assertEquals(
+            [
+                'show' => new Access([new Requirement('bearer')]),
+                'edit' => new Access([new Requirement('bearer')], true),
+                'open' => null,
+                'admin' => new Access([new Requirement('session')], true),
+                'legacy' => new Access([new Requirement('key')]),
+                'basic' => new Access([new Requirement('session')]),
+                'without' => null,
+            ],
+            array_combine(
+                array_map(static fn(RouteDescription $route): string => (string) $route->name, $described->routes),
+                array_map(static fn(RouteDescription $route): ?Access => $route->access, $described->routes),
+            ),
+        );
+    }
+
     public function testAccess(): void
     {
         $route = static fn(string ...$middleware): Route => (new Route(['GET'], 'r', ['uses' => ProfileController::class]))->name('r')->middleware($middleware);
@@ -176,6 +221,10 @@ final class RouteDescriberTest extends TestCase
             $route('Illuminate\Auth\Middleware\Authenticate:sanctum', 'Illuminate\Auth\Middleware\Authorize:view'),
             $route('throttle:60', 'web'),
             $route('auth:sanctum', 'auth:sanctum'),
+            $route('auth:sanctum', 'auth:api')->withoutMiddleware('auth:sanctum'),
+            $route('auth:sanctum', 'auth:sanctum,api'),
+            $route('auth.basic', 'Illuminate\Auth\Middleware\AuthenticateWithBasicAuth:api,email'),
+            (new Route(['GET'], 'g', ['uses' => GuardedController::class . '@edit']))->name('g'),
         ]);
 
         self::assertEquals([
@@ -185,6 +234,10 @@ final class RouteDescriberTest extends TestCase
             new Access([new Requirement('bearer')], true),
             null,
             new Access([new Requirement('bearer')]),
+            new Access([new Requirement('key')]),
+            new Access([new Requirement('bearer'), new Requirement('key')]),
+            new Access([new Requirement('session'), new Requirement('key')]),
+            new Access([new Requirement('bearer')], true),
         ], array_map(static fn(RouteDescription $route): ?Access => $route->access, $described->routes));
         self::assertSame([], $described->warnings);
     }

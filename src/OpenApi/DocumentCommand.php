@@ -18,6 +18,7 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Routing\Router;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
@@ -55,12 +56,18 @@ final class DocumentCommand extends Command
      */
     public function handle(Router $router, Repository $config): int
     {
+        // the kernel of HTTP gives the router its groups and aliases of middleware, and a command runs without it
+        if ($this->laravel->bound(HttpKernel::class)) {
+            $this->laravel->make(HttpKernel::class);
+        }
+
         $describer = new RouteDescriber(
             self::guards($config->get('assert.openapi.guards', [])),
             self::string($config->get('auth.defaults.guard'), 'web'),
             $config->get('assert.errors') === 'laravel' ? ErrorFormat::Laravel : ErrorFormat::Problem,
             $this->laravel->make(RequestReader::class),
             $this->laravel->make(ResponseWriter::class),
+            $router,
         );
         $described = $describer->describe($router->getRoutes()->getRoutes());
         $document = (new DocumentBuilder(
