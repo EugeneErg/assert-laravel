@@ -12,14 +12,14 @@
     ],
     "require": {
         "php": "^8.3",
-        "eugene-erg/assert": "^0.19",
+        "eugene-erg/assert": "^0.20",
         "illuminate/http": "^11.0 || ^12.0 || ^13.0",
         "illuminate/translation": "^11.0 || ^12.0 || ^13.0",
         "illuminate/validation": "^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {
-        "eugene-erg/assert-http": "^0.7.1",
-        "eugene-erg/assert-open-api": "^0.14",
+        "eugene-erg/assert-http": "^0.8",
+        "eugene-erg/assert-open-api": "^0.16",
         "friendsofphp/php-cs-fixer": "^3.95",
         "illuminate/auth": "^11.0 || ^12.0 || ^13.0",
         "illuminate/config": "^11.0 || ^12.0 || ^13.0",

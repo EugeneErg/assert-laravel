@@ -64,7 +64,7 @@ final class RouteDescriberTest extends TestCase
             'orders.show',
             ShowOrder::class,
             self::CONSUMES,
-            ['id' => '\d+'],
+            ['id' => '{^(?:\d+)$}sDu'],
             [new ResponseDescription(201, ShowOrder::class, 'application/json'), new ResponseDescription(404)],
             tags: ['Order'],
         )], []), (new RouteDescriber())->describe([$route]));
@@ -75,7 +75,7 @@ final class RouteDescriberTest extends TestCase
         $route = (new Route(['GET'], 'blog/{page?}/{sort?}', ['uses' => ProfileController::class]))->name('blog')->where(['page' => '\d+', 'sort' => 'a|b']);
 
         self::assertSame(
-            [['/blog/{page}/{sort}', ['page' => '\d+', 'sort' => 'a|b']], ['/blog/{page}', ['page' => '\d+']], ['/blog', []]],
+            [['/blog/{page}/{sort}', ['page' => '{^(?:\d+)$}sDu', 'sort' => '{^(?:a|b)$}sDu']], ['/blog/{page}', ['page' => '{^(?:\d+)$}sDu']], ['/blog', []]],
             array_map(static fn(RouteDescription $route): array => [$route->path, $route->requirements], (new RouteDescriber())->describe([$route])->routes),
         );
     }
@@ -92,7 +92,7 @@ final class RouteDescriberTest extends TestCase
     {
         $route = (new Route(['GET'], 'x/{pid}/{ids}/{id?}', ['uses' => ProfileController::class]))->name('x')->where(['pid' => 'a', 'ids' => 'b', 'id' => 'c']);
 
-        self::assertSame([['pid' => 'a', 'ids' => 'b', 'id' => 'c'], ['pid' => 'a', 'ids' => 'b']], array_map(static fn(RouteDescription $route): array => $route->requirements, (new RouteDescriber())->describe([$route])->routes));
+        self::assertSame([['pid' => '{^(?:a)$}sDu', 'ids' => '{^(?:b)$}sDu', 'id' => '{^(?:c)$}sDu'], ['pid' => '{^(?:a)$}sDu', 'ids' => '{^(?:b)$}sDu']], array_map(static fn(RouteDescription $route): array => $route->requirements, (new RouteDescriber())->describe([$route])->routes));
     }
 
     public function testMethodsAndNames(): void

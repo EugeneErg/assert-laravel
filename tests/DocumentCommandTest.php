@@ -119,6 +119,18 @@ final class DocumentCommandTest extends TestCase
      * @throws BindingResolutionException
      * @throws ExceptionInterface
      */
+    public function testANoteOfAPattern(): void
+    {
+        [$status, $text] = $this->artisan([], ['assert' => ['openapi' => ['path' => $this->directory . '/openapi.json']]], [], wheres: ['code' => '(a+)+b']);
+
+        self::assertSame(0, $status);
+        self::assertStringContainsString('The requirement of path.code is worth a second look:', $text);
+    }
+
+    /**
+     * @throws BindingResolutionException
+     * @throws ExceptionInterface
+     */
     public function testAGroupOfTheKernel(): void
     {
         $path = $this->directory . '/openapi.json';
@@ -325,16 +337,17 @@ final class DocumentCommandTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $input
-     * @param array<string, mixed> $config
-     * @param list<string>         $middleware of the route of the account
+     * @param array<string, mixed>  $input
+     * @param array<string, mixed>  $config
+     * @param list<string>          $middleware of the route of the account
+     * @param array<string, string> $wheres     the patterns of a route codes/{code}, if any
      *
      * @return array{int, string}
      *
      * @throws BindingResolutionException
      * @throws ExceptionInterface
      */
-    private function artisan(array $input, array $config, array $middleware = ['auth:sanctum'], int $verbosity = OutputInterface::VERBOSITY_NORMAL): array
+    private function artisan(array $input, array $config, array $middleware = ['auth:sanctum'], int $verbosity = OutputInterface::VERBOSITY_NORMAL, array $wheres = []): array
     {
         $app = new ConsoleContainer();
         Container::setInstance($app);
@@ -344,6 +357,10 @@ final class DocumentCommandTest extends TestCase
         $router->get('api/account', ['uses' => AccountController::class . '@show'])->name('account')->middleware($middleware);
         $router->post('api/accounts', ['uses' => AccountController::class . '@show']);
         $router->get('orders/{id}', ['uses' => OrderController::class . '@show'])->name('order');
+
+        if ($wheres !== []) {
+            $router->get('codes/{code}', ['uses' => AccountController::class . '@show'])->name('code')->where($wheres);
+        }
         $app->instance(Router::class, $router);
         // the kernel of HTTP, made, gives the router its groups, as Laravel's does
         $app->singleton(HttpKernel::class, static function () use ($router): HttpKernel {
