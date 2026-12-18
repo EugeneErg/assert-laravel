@@ -180,7 +180,8 @@ final readonly class RouteDescriber
 
         foreach ($wheres as $variable => $pattern) {
             if (str_contains($path, '{' . $variable . '}')) {
-                $requirements[$variable] = $pattern;
+                // whole, as the router matches it: Laravel makes every route of Symfony utf8
+                $requirements[$variable] = '{^(?:' . $pattern . ')$}sDu';
             }
         }
 
