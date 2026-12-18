@@ -84,6 +84,7 @@
         }
     },
     "conflict": {
+        "eugene-erg/assert-open-api": "<0.16",
         "eugene-erg/open-api": "<2.2.1"
     }
 }
