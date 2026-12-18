@@ -25,6 +25,7 @@ use EugeneErg\AssertOpenApi\Http\RouteDescription;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Route;
+use Illuminate\Routing\Router;
 use LogicException;
 use ReflectionClass;
 use ReflectionFunctionAbstract;
@@ -53,12 +54,18 @@ final readonly class RouteDescriber
 
     private const string AUTHORIZE = 'Illuminate\Auth\Middleware\Authorize';
 
+    /** "auth.basic": a guard by its first argument */
+    private const string BASIC = 'Illuminate\Auth\Middleware\AuthenticateWithBasicAuth';
+
     /**
      * @param array<string, string>     $guards       the security scheme of a guard by its name: "sanctum" => "bearer"
      * @param string                    $defaultGuard the guard of "auth" without one, as config("auth.defaults.guard")
      * @param ErrorFormat               $errors       ErrorFormat::Laravel when "assert.errors" is "laravel"
      * @param ReadsRequests<Request>    $reader       what reads the requests: the media types it consumes
      * @param WritesResponses<Response> $writer       what writes the responses: the media type it produces
+     * @param null|Router               $router       the router of the application: the middleware of a route as it
+     *                                                runs, its groups and aliases resolved; without it, as the route
+     *                                                and its controller name it
      */
     public function __construct(
         private array $guards = [],
@@ -66,6 +73,7 @@ final readonly class RouteDescriber
         private ErrorFormat $errors = ErrorFormat::Problem,
         private ReadsRequests $reader = new RequestReader(),
         private WritesResponses $writer = new ResponseWriter(),
+        private ?Router $router = null,
     ) {}
 
     /**
@@ -222,9 +230,10 @@ final readonly class RouteDescriber
     }
 
     /**
-     * Who the route lets in, by its middleware: "auth" (or Authenticate) in the scheme of each guard it names,
-     * "can" (or Authorize) may deny. A guard no security scheme is given for is an error: the document would call
-     * the route open.
+     * Who the route lets in, by its middleware, that of its controller (HasMiddleware, or middleware() of a Controller)
+     * and of its groups too: "auth" (Authenticate, or a class of it) and "auth.basic" in the scheme of each guard they
+     * name, any of them lets in; "can" (Authorize) may deny. A guard no security scheme is given for is an error: the
+     * document would call the route open.
      *
      * @param list<string> $errors
      */
@@ -233,17 +242,26 @@ final readonly class RouteDescriber
         $guards = [];
         $mayDeny = false;
 
-        foreach ($route->middleware() as $middleware) {
-            if (!\is_string($middleware)) {
+        /** @var list<mixed> $middleware names and classes, with their arguments after ":", or closures */
+        $middleware = $this->router?->gatherRouteMiddleware($route) ?? $route->gatherMiddleware();
+
+        /** @var list<mixed> $excluded */
+        $excluded = $this->router === null ? $route->excludedMiddleware() : [];
+
+        foreach ($middleware as $one) {
+            if (!\is_string($one) || \in_array($one, $excluded, true)) {
                 continue;
             }
 
-            $parts = explode(':', $middleware, 2);
+            $parts = explode(':', $one, 2);
             [$alias, $arguments] = [$parts[0], $parts[1] ?? ''];
 
-            if ($alias === 'auth' || $alias === self::AUTHENTICATE) {
+            if (self::is($alias, 'auth', self::AUTHENTICATE)) {
                 array_push($guards, ...($arguments === '' ? [$this->defaultGuard] : explode(',', $arguments)));
-            } elseif ($alias === 'can' || $alias === self::AUTHORIZE) {
+            } elseif (self::is($alias, 'auth.basic', self::BASIC)) {
+                $guard = explode(',', $arguments)[0];
+                $guards[] = $guard === '' ? $this->defaultGuard : $guard;
+            } elseif (self::is($alias, 'can', self::AUTHORIZE)) {
                 $mayDeny = true;
             }
         }
@@ -259,5 +277,13 @@ final readonly class RouteDescriber
         }
 
         return $requirements === [] ? null : new Access($requirements, $mayDeny);
+    }
+
+    /**
+     * A middleware by its alias, its class of Laravel or a class of the application that extends it.
+     */
+    private static function is(string $middleware, string $alias, string $class): bool
+    {
+        return $middleware === $alias || $middleware === $class || is_a($middleware, $class, true);
     }
 }

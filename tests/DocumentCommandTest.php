@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Symfony\Component\Console\Output\OutputInterface;
 use EugeneErg\AssertLaravel\OpenApi\BaseDocument;
 use EugeneErg\AssertLaravel\OpenApi\YamlDecoder;
@@ -112,6 +113,19 @@ final class DocumentCommandTest extends TestCase
         [$status, $text] = $this->artisan(['--check' => true], ['assert' => ['openapi' => ['path' => $path, 'title' => 'Shop', 'version' => '2.0', 'security_schemes' => ['bearer' => ['type' => 'bearer']], 'guards' => ['sanctum' => 'bearer'], 'servers' => ['https://api.example.com', ['url' => 'https://staging.example.com', 'description' => 'Staging']]], 'errors' => 'laravel']]);
 
         self::assertSame([0, true], [$status, str_contains($text, 'openapi.json is the document of the routes.')]);
+    }
+
+    /**
+     * @throws BindingResolutionException
+     * @throws ExceptionInterface
+     */
+    public function testAGroupOfTheKernel(): void
+    {
+        $path = $this->directory . '/openapi.json';
+        [$status] = $this->artisan([], ['assert' => ['openapi' => ['path' => $path, 'guards' => ['sanctum' => 'bearer'], 'security_schemes' => ['bearer' => ['type' => 'bearer']]]]], ['signed']);
+
+        self::assertSame(0, $status);
+        self::assertStringContainsString('"security": [ { "bearer": [] } ]', (string) preg_replace('{\s+}', ' ', (string) file_get_contents($path)));
     }
 
     /**
@@ -331,6 +345,12 @@ final class DocumentCommandTest extends TestCase
         $router->post('api/accounts', ['uses' => AccountController::class . '@show']);
         $router->get('orders/{id}', ['uses' => OrderController::class . '@show'])->name('order');
         $app->instance(Router::class, $router);
+        // the kernel of HTTP, made, gives the router its groups, as Laravel's does
+        $app->singleton(HttpKernel::class, static function () use ($router): HttpKernel {
+            $router->middlewareGroup('signed', ['auth:sanctum']);
+
+            return self::createStub(HttpKernel::class);
+        });
         $command = new DocumentCommand();
         $command->setLaravel($app);
         $output = new BufferedOutput($verbosity);
