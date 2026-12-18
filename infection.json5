@@ -11,7 +11,8 @@
     "tmpDir": "var/infection",
     "mutators": {
         "@default": true,
-        // a class overrides the methods of its trait whatever their visibility: protected says they are for that
+        // ext-yaml or symfony/yaml: the two decoders read a document alike, so which is taken is not seen in it
+        "global-ignoreSourceCodeByRegex": [".*YamlDecoder::isAvailable\\(\\).*"],
         // the classes a cached closure may be made of keep anything else out; with none listed all are let in, the same for a closure
         "ArrayItemRemoval": {
             "ignore": ["EugeneErg\\AssertLaravel\\Http\\Action::uncached"]
@@ -21,10 +22,12 @@
         "LogicalAnd": {
             "ignore": ["EugeneErg\\AssertLaravel\\AssertServiceProvider::boot", "EugeneErg\\AssertLaravel\\AssertServiceProvider::register"]
         },
-        // the YAML of a base is read by symfony/yaml, or by ext-yaml without it: the tests have symfony/yaml
+        // the YAML of a base is read by ext-yaml, or by symfony/yaml without it: the tests and CI have both, the decoder
+        // over symfony/yaml is tested on its own
         "MatchArmRemoval": {
             "ignore": ["EugeneErg\\AssertLaravel\\OpenApi\\BaseDocument::merge::44"]
         },
+        // a class overrides the methods of its trait whatever their visibility: protected says they are for that
         "ProtectedVisibility": {
             "ignore": ["EugeneErg\\AssertLaravel\\ValidatesWithAssert"]
         }
