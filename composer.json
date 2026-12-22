@@ -2,7 +2,13 @@
     "name": "eugene-erg/assert-laravel",
     "description": "Rules of eugene-erg/assert in Laravel: in its validation arrays, in form requests, and as its ValidationException",
     "type": "library",
+    "homepage": "https://eugeneerg.github.io/docs/assert/packages/laravel",
     "license": "MIT",
+    "support": {
+        "docs": "https://eugeneerg.github.io/docs/assert/packages/laravel",
+        "issues": "https://github.com/EugeneErg/assert-laravel/issues",
+        "source": "https://github.com/EugeneErg/assert-laravel"
+    },
     "keywords": [
         "validation",
         "assert",
@@ -12,7 +18,7 @@
     ],
     "require": {
         "php": "^8.3",
-        "eugene-erg/assert": "^0.20 || ^0.21 || ^0.22 || ^0.23 || ^0.24",
+        "eugene-erg/assert": "^0.24 || ^1.0",
         "illuminate/http": "^11.0 || ^12.0 || ^13.0",
         "illuminate/translation": "^11.0 || ^12.0 || ^13.0",
         "illuminate/validation": "^11.0 || ^12.0 || ^13.0"
