@@ -163,3 +163,7 @@ The messages are those of Assert, in English. For other languages, translate the
 ```bash
 composer check   # code style, PHPStan at max, tests, 100% of mutants killed
 ```
+
+## License
+
+[MIT](LICENSE)
