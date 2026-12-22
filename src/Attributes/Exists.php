@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace EugeneErg\AssertLaravel\Attributes;
 
 use Attribute;
-use EugeneErg\Assert\Assert;
 use EugeneErg\Assert\Attributes\Constraint;
 use EugeneErg\Assert\Attributes\Field;
 use EugeneErg\Assert\Expressions\Expression;
+use EugeneErg\Assert\Lookup\Search;
 use EugeneErg\Assert\Rule;
 use EugeneErg\AssertLaravel\Database\Table;
 use Override;
@@ -23,7 +23,7 @@ use Override;
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class Exists extends Constraint
 {
-    private Table $rows;
+    private Search $search;
 
     /**
      * @param string                                    $table      its name, or the class of its model
@@ -32,12 +32,12 @@ final readonly class Exists extends Constraint
      */
     public function __construct(string $table, string $column = 'id', array $with = [], ?string $connection = null)
     {
-        $this->rows = new Table($table, $column, $with, $connection);
+        $this->search = new Search(new Table($table, $connection), $column, $with);
     }
 
     #[Override]
     public function rule(Expression $subject): Rule
     {
-        return Assert::known($subject, $this->rows->find(...), 'refer to an existing record', $this->rows->operands());
+        return $this->search->rule($subject, 'refer to an existing record');
     }
 }
