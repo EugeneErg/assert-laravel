@@ -55,6 +55,35 @@ $request->validate([
 
 The messages name the field; a violation inside it lies at its own key.
 
+## The database
+
+Two attributes ask it what the data cannot tell, wherever the class is checked: in a form request, a controller, `Assert::hydrate()`.
+
+```php
+use EugeneErg\Assert\Attributes as A;
+use EugeneErg\AssertLaravel\Attributes\{Exists, Unique};
+
+final readonly class SavePage
+{
+    public function __construct(
+        #[Unique(Page::class, 'slug', except: new A\Field('id'), with: ['site_id' => new A\Field('siteId')])]
+        public string $slug,
+        #[Exists('sites')]                                              // sites.id
+        public int $siteId,
+        #[A\Each(new Exists('tags', with: ['deleted_at' => null]))]
+        public array $tags = [],
+        public ?int $id = null,                                         // the page being changed, or null
+    ) {}
+}
+```
+
+- **One query** for all the values of an attribute, however many lines the data has (`exists` and `unique` of Laravel make one for each line), and none when the rest of the data fails.
+- A table by its name or by its model, with the connection of the model; `connection:` names another.
+- The database compares: where it does not tell `Ann@x.com` from `ann@x.com`, the address is taken. A value written otherwise than its row takes a query of its own.
+- Of two requests at a time both may find a value free: keep the unique index too.
+
+A question of your own, to another service or by a query of your own, is `Assert::known()`.
+
 ## Requests and responses
 
 With [eugene-erg/assert-http](https://github.com/EugeneErg/assert-http) (`composer require eugene-erg/assert-http`), a class reads a request of Laravel from its path, its query, its headers, its cookies and its body, and writes a response; the same for an API you call with the HTTP client of Laravel:
