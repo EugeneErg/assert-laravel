@@ -20,7 +20,7 @@ use Override;
  *     #[Exists(Product::class, 'sku', with: ['shop_id' => new A\Field('shopId'), 'deleted_at' => null])]
  *     #[A\Each(new Exists('tags'))]                                            // each of a list
  */
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER | Attribute::IS_REPEATABLE)]
 final readonly class Exists extends Constraint
 {
     private Search $search;
