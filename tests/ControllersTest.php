@@ -128,8 +128,8 @@ final class ControllersTest extends TestCase
             self::fail('not JSON');
         } catch (Throwable $exception) {
             self::assertInstanceOf(ProblemException::class, $exception);
-            self::assertEquals(Problem::unreadable('Not JSON: Syntax error'), $exception->problem);
-            self::assertSame([400, 'Not JSON: Syntax error', 0], [$exception->getStatusCode(), $exception->getMessage(), $exception->getCode()]);
+            self::assertEquals(Problem::unreadable(self::notJson()), $exception->problem);
+            self::assertSame([400, self::notJson(), 0], [$exception->getStatusCode(), $exception->getMessage(), $exception->getCode()]);
             self::assertInstanceOf(UnreadableInput::class, $exception->getPrevious());
         }
     }
@@ -173,7 +173,7 @@ final class ControllersTest extends TestCase
             self::fail('not JSON');
         } catch (Throwable $exception) {
             self::assertInstanceOf(BadRequestHttpException::class, $exception);
-            self::assertSame('Not JSON: Syntax error', $exception->getMessage());
+            self::assertSame(self::notJson(), $exception->getMessage());
             self::assertInstanceOf(UnreadableInput::class, $exception->getPrevious());
         }
     }
@@ -307,5 +307,15 @@ final class ControllersTest extends TestCase
         $route->setParameter('id', $id);
         $request->setRouteResolver(static fn(): Route => $route);
         $this->app->instance(Request::class, $request);
+    }
+
+    /**
+     * In the words of PHP: since 8.6 they tell the place too.
+     */
+    private static function notJson(): string
+    {
+        json_decode('{');
+
+        return 'Not JSON: ' . json_last_error_msg();
     }
 }
