@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\AssertLaravel\Tests;
 
+use ReflectionException;
 use ReflectionFunction;
 use EugeneErg\Assert\Assert;
 use EugeneErg\Assert\Attributes\Constraint;
@@ -210,6 +211,8 @@ final class DatabaseTest extends TestCase
 
     /**
      * A plain parameter, of a constructor or of a method that reads a value, has rules too.
+     *
+     * @throws ReflectionException
      */
     public function testTheAttributesOnAParameter(): void
     {
