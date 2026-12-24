@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EugeneErg\AssertLaravel\Tests;
 
+use ReflectionFunction;
 use EugeneErg\Assert\Assert;
 use EugeneErg\Assert\Attributes\Constraint;
 use EugeneErg\Assert\Attributes\Field;
@@ -205,5 +206,19 @@ final class DatabaseTest extends TestCase
     private static function messages(array $violations): array
     {
         return array_map(static fn(Violation $violation): string => $violation->message, $violations);
+    }
+
+    /**
+     * A plain parameter, of a constructor or of a method that reads a value, has rules too.
+     */
+    public function testTheAttributesOnAParameter(): void
+    {
+        $function = new ReflectionFunction(static fn(#[Exists('tags')] int $tag, #[Unique('pages', 'slug')] string $slug): bool => true);
+
+        foreach ($function->getParameters() as $parameter) {
+            foreach ($parameter->getAttributes() as $attribute) {
+                self::assertInstanceOf(Constraint::class, $attribute->newInstance());
+            }
+        }
     }
 }
