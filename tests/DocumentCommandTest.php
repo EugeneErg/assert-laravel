@@ -9,7 +9,6 @@ use EugeneErg\AssertLaravel\Http\Action;
 use EugeneErg\AssertLaravel\Http\RequestReader;
 use EugeneErg\AssertLaravel\Http\Responder;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
-use EugeneErg\AssertLaravel\OpenApi\Described;
 use EugeneErg\AssertLaravel\OpenApi\DocumentCommand;
 use EugeneErg\AssertLaravel\OpenApi\RouteDescriber;
 use EugeneErg\AssertLaravel\Tests\Fixtures\AccountController;
@@ -29,8 +28,6 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Symfony\Component\Console\Output\OutputInterface;
-use EugeneErg\AssertLaravel\OpenApi\BaseDocument;
-use EugeneErg\AssertLaravel\OpenApi\YamlDecoder;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -42,13 +39,10 @@ use Symfony\Component\Console\Output\BufferedOutput;
 #[CoversClass(DocumentCommand::class)]
 #[CoversClass(AssertServiceProvider::class)]
 #[UsesClass(RouteDescriber::class)]
-#[UsesClass(Described::class)]
 #[UsesClass(RequestReader::class)]
 #[UsesClass(ResponseWriter::class)]
 #[UsesClass(Responder::class)]
 #[UsesClass(Action::class)]
-#[CoversClass(BaseDocument::class)]
-#[CoversClass(YamlDecoder::class)]
 final class DocumentCommandTest extends TestCase
 {
     /** an older document: the route account described anew, with a schema only it needed, a path the routes have not */

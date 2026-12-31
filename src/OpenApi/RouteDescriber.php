@@ -4,33 +4,21 @@ declare(strict_types=1);
 
 namespace EugeneErg\AssertLaravel\OpenApi;
 
-use EugeneErg\AssertHttp\Attributes\FromRequest;
-use EugeneErg\AssertHttp\Answers;
-use EugeneErg\AssertHttp\Attributes\Responds;
-use EugeneErg\AssertHttp\Failures;
-use EugeneErg\AssertHttp\Problems\Problem;
-use EugeneErg\AssertHttp\Fields;
-use EugeneErg\AssertHttp\Files;
 use EugeneErg\AssertHttp\ReadsRequests;
 use EugeneErg\AssertHttp\WritesResponses;
 use EugeneErg\AssertLaravel\Http\Action;
 use EugeneErg\AssertLaravel\Http\RequestReader;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
 use EugeneErg\AssertOpenApi\Http\Access;
-use EugeneErg\AssertOpenApi\Http\Docblock;
+use EugeneErg\AssertOpenApi\Http\ActionDescription;
+use EugeneErg\AssertOpenApi\Http\Described;
 use EugeneErg\AssertOpenApi\Http\ErrorFormat;
 use EugeneErg\AssertOpenApi\Http\Requirement;
-use EugeneErg\AssertOpenApi\Http\ResponseDescription;
-use EugeneErg\AssertOpenApi\Http\RouteDescription;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use LogicException;
-use ReflectionClass;
-use ReflectionFunctionAbstract;
-use ReflectionMethod;
-use EugeneErg\AssertHttp\Problems\Failure;
 
 /**
  * The routes of Laravel described for the document of OpenAPI. A route is described when its controller or closure
@@ -86,16 +74,18 @@ final readonly class RouteDescriber
         $described = [];
         $warnings = [];
         $errors = [];
+        $consumes = $this->reader->consumes();
+        $produces = $this->writer->produces();
 
         foreach ($routes as $route) {
             $found = Action::of($route);
-            $answers = $found === null ? [] : Answers::of($found[1], Action::REPLIES);
+            $action = $found === null ? null : ActionDescription::of($found[1], Action::REPLIES, $consumes, $produces);
 
-            if ($found === null || $answers === []) {
+            if ($found === null || $action === null) {
                 continue;
             }
 
-            [$label, $action] = $found;
+            [$label] = $found;
 
             // route:cache names a nameless route "generated::…" anew each time: no name for a document
             $name = str_starts_with($route->getName() ?? 'generated::', 'generated::') ? null : $route->getName();
@@ -110,34 +100,12 @@ final readonly class RouteDescriber
                 continue;
             }
 
-            if (\in_array('get', $methods, true)) {
-                $methods = array_values(array_diff($methods, ['head']));
-            }
-
             if ($name === null) {
                 $warnings[] = \sprintf('%s has no name, the id of its operation: give it one by ->name().', $label);
             }
 
             $access = $this->access($route, $name ?? $label, $errors);
-            $request = self::request($action);
-            $docblock = Docblock::of($action);
-
-            foreach (self::paths($route->uri()) as $path) {
-                $described[] = new RouteDescription(
-                    $path,
-                    $methods,
-                    $name,
-                    $request,
-                    $request !== null && Files::taken($request) ? ['multipart/form-data'] : array_values(array_diff($this->reader->consumes(), ['multipart/form-data'])),
-                    self::requirements($route, $path),
-                    $this->responses($answers, Failures::of($action)),
-                    $access,
-                    $this->errors,
-                    $action instanceof ReflectionMethod ? [preg_replace('{Controller$}', '', $action->getDeclaringClass()->getShortName()) ?? ''] : [],
-                    summary: $docblock->summary,
-                    description: $docblock->description,
-                );
-            }
+            array_push($described, ...$action->routes(self::paths($route->uri()), $methods, $name, self::patterns($route), $access, $this->errors));
         }
 
         if ($errors !== []) {
@@ -167,67 +135,16 @@ final readonly class RouteDescriber
     }
 
     /**
-     * The patterns of where() of the variables of a path.
+     * The patterns of where(), whole, as the router matches them: Laravel makes every route of Symfony utf8.
      *
      * @return array<string, string>
      */
-    private static function requirements(Route $route, string $path): array
+    private static function patterns(Route $route): array
     {
-        $requirements = [];
-
         /** @var array<string, string> $wheres Laravel keeps them so */
         $wheres = $route->wheres;
 
-        foreach ($wheres as $variable => $pattern) {
-            if (str_contains($path, '{' . $variable . '}')) {
-                // whole, as the router matches it: Laravel makes every route of Symfony utf8
-                $requirements[$variable] = '{^(?:' . $pattern . ')$}sDu';
-            }
-        }
-
-        return $requirements;
-    }
-
-    /**
-     * The class of #[FromRequest] the action takes.
-     *
-     * @return null|class-string
-     */
-    private static function request(ReflectionFunctionAbstract $action): ?string
-    {
-        foreach ($action->getParameters() as $parameter) {
-            foreach (Fields::names($parameter->getType()) as $name) {
-                if (class_exists($name) && (new ReflectionClass($name))->getAttributes(FromRequest::class) !== []) {
-                    return $name;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The answers of an action, and a Problem for each status its failures have.
-     *
-     * @param list<Responds>              $answers
-     * @param list<class-string<Failure>> $failures
-     *
-     * @return list<ResponseDescription>
-     *
-     * @throws LogicException a failure without its status
-     */
-    private function responses(array $answers, array $failures): array
-    {
-        $responses = array_map(
-            fn(Responds $responds): ResponseDescription => new ResponseDescription($responds->status, $responds->class, $responds->class === null ? null : $this->writer->produces()),
-            $answers,
-        );
-
-        foreach (array_unique(array_map(Failures::status(...), $failures)) as $status) {
-            $responses[] = new ResponseDescription($status, Problem::class, 'application/problem+json');
-        }
-
-        return $responses;
+        return array_map(static fn(string $pattern): string => '{^(?:' . $pattern . ')$}sDu', $wheres);
     }
 
     /**

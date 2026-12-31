@@ -6,6 +6,7 @@ namespace EugeneErg\AssertLaravel\OpenApi;
 
 use EugeneErg\AssertLaravel\Http\RequestReader;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
+use EugeneErg\AssertOpenApi\Http\BaseDocument;
 use EugeneErg\AssertOpenApi\Http\DocumentBuilder;
 use EugeneErg\AssertOpenApi\Http\DocumentFile;
 use EugeneErg\AssertOpenApi\Http\ErrorFormat;

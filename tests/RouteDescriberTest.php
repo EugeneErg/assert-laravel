@@ -10,7 +10,7 @@ use EugeneErg\AssertHttp\Formats\Text;
 use EugeneErg\AssertLaravel\Http\Action;
 use EugeneErg\AssertLaravel\Http\RequestReader;
 use EugeneErg\AssertLaravel\Http\ResponseWriter;
-use EugeneErg\AssertLaravel\OpenApi\Described;
+use EugeneErg\AssertOpenApi\Http\Described;
 use EugeneErg\AssertLaravel\OpenApi\RouteDescriber;
 use EugeneErg\AssertLaravel\Tests\Fixtures\OrderController;
 use EugeneErg\AssertLaravel\Tests\Fixtures\ProfileController;
@@ -46,7 +46,6 @@ use Illuminate\Routing\Router;
  * @internal
  */
 #[CoversClass(RouteDescriber::class)]
-#[CoversClass(Described::class)]
 #[CoversClass(RequestReader::class)]
 #[CoversClass(ResponseWriter::class)]
 #[UsesClass(Action::class)]
